@@ -1,0 +1,11 @@
+{
+ "name":"Shoggothcraft",
+ "short_name":"Shoggothcraft",
+ "description":"A voxel mining game about exponential growth by 255BITS.",
+ "start_url":"./",
+ "scope":"./",
+ "display":"standalone",
+ "background_color":"#19132f",
+ "theme_color":"#19132f",
+ "icons":[{"src":"icon.svg","type":"image/svg+xml","sizes":"any"}]
+}
