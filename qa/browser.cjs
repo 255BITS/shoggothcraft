@@ -28,6 +28,16 @@ const prefix=process.argv[3]||'web';
   await p.waitForFunction(()=>h[5]>0,null,{timeout:18000});
   await p.mouse.up();
   console.log('cut',await p.evaluate(()=>[h[5],h[45],!!document.pointerLockElement]));
+  const stamp=await p.evaluate(()=>{
+   const hash=checksum(new Uint8Array(e.memory.buffer,e.state_ptr(),e.state_size()));
+   lastSave=0;save();return hash
+  });
+  await p.waitForFunction(hash=>{
+    const record=JSON.parse(localStorage.getItem(saveKey+slot));
+    return record&&record.hash===hash&&checksum(unpack(record))===hash
+  },stamp,{timeout:10000});
+  assert.equal(await p.evaluate(()=>!!encoder&&!localOnly),true);
+  console.log('background snapshot verified');
   await p.keyboard.press('e');await p.waitForSelector('#panel .bag');
   await shot('bag');
   const old=await p.evaluate(()=>[h[5],h[1],h[45],h[8]]);

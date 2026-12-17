@@ -1,6 +1,7 @@
 // Pass game.wasm from the 1.0.0 web ZIP. Replay normal controls on that
 // module, then resume its saved memory in the new build at three scales.
 import {readFileSync} from 'node:fs';
+import {execFileSync} from 'node:child_process';
 import assert from 'node:assert/strict';
 
 async function game(path){
@@ -15,7 +16,10 @@ const current=await game('site/game.wasm');
 assert.equal(current.bytes.length,prior.bytes.length);
 const state=h=>[...h.slice(0,49),...h.slice(50,118),...h.slice(122,134),...h.slice(135,140),...h.slice(150,156)];
 const tested=new Set();
-for(const [n,b,r,f,dx,dy,slot] of JSON.parse(readFileSync('target/checks/inputs.json','utf8'))){
+// The production rates changed. Buy upgrades on the old game's schedule.
+const out='target/checks/upgrade';
+execFileSync(process.execPath,['qa/play.mjs','--all'],{env:{...process.env,SC_WASM:process.argv[2],SC_OUTPUT:out}});
+for(const [n,b,r,f,dx,dy,slot] of JSON.parse(readFileSync(out+'/inputs.json','utf8'))){
  for(let i=0;i<n;i++)prior.e.step(r,f,i?0:dx,i?0:dy,b,0,i?-1:slot);
  prior.e.status();prior.e.consume_audio();
  const h=prior.h;

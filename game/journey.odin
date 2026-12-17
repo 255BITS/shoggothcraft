@@ -7,7 +7,7 @@ travel :: proc(dest:Area){
     bind_area()
     recall()
     s.msg_time=0;s.flash=0;s.rapture=0
-    beams={};chips={}
+    chips={}
     if garden(){note(8,50)}
     if sky(){note(19,53)}
     if island(){p.sel=0}
@@ -96,12 +96,9 @@ sky_cut :: proc(aim:V,steer:bool)->bool {
     r:=a.rock[best]
     if field[r.cell]&63!=r.tile{return false}
     a.used[best]=true
-    change(r.cell,0)
+    // Reserve this cell for its arm. Only the closing claw removes it.
     at:=center(r.cell)
     send(r.tile,.Orbit,at,a.taken%tips())
-    if a.taken%3==0 {beam(station(a.taken%tips(),f32(s.clock)/20),at,5,a.taken%tips(),steer)}
-    if steer {beam(aim,at,5,-1,p.streak==3)}
-    if a.taken%5==0{burst(at,int(r.tile),5,0.8)}
     s.served_sky+=1;a.taken+=1
     return true
 }
@@ -157,7 +154,7 @@ orbit_tick :: proc(){
             if fire {
                 a.outcome=a.choice+1;a.endings|=1<<uint(a.choice)
                 a.timer=0;sound(13);s.rapture=32
-                if a.outcome==2 {change(cell({8,0,5}),0)}
+                if a.outcome==2 {send(19,.Seed,{8,0.5,5},-1)}
             }
         }else{
             a.timer+=1

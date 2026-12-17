@@ -13,10 +13,10 @@ view,front,rightward,upward: V
 time,partial,ratio,lens,motion: f32
 poster:bool
 body:V
-size,joy,anger:f32
+size,joy:f32
 growth:int
-tip_pos:[1024]V
-art_count:[5]i32
+face:Pose
+art_count:[6]i32
 
 @(export)
 inst :: proc "c" (which:i32)->rawptr{
@@ -26,6 +26,7 @@ inst :: proc "c" (which:i32)->rawptr{
     case 2:return &tubes
     case 3:return &flares
     case 5:return &small_rounds
+    case 6:return &skin
     }
     return &art_count
 }
@@ -42,6 +43,7 @@ box :: proc(pos,u,v,w:V,c:u32,m:f32=0) {
     nb+=1
 }
 cube :: proc(pos:V,r:f32,tile:int,spin:f32=0) {
+    if !in_view(pos,r*1.74){return}
     cs:=cos(spin);sn:=sin(spin)
     u:=V{cs,0,sn}*r;w:=V{-sn,0,cs}*r
     b:=sin(spin*0.7);a:=cos(spin*0.7)
@@ -52,7 +54,7 @@ round :: proc(pos,u,v,w:V,c:u32,m:f32=0) {
     // share a lighter sphere mesh, with the same pupil shader and pose.
     extent:=max(len2(u),len2(v),len2(w))
     depth:=dot(front,pos-view)
-    if depth<0 && depth*depth>extent {return}
+    if !in_view(pos,sqrt(extent)){return}
     if extent<0.00030*depth*depth && ns<len(small_rounds) {
         small_rounds[ns]=shape(pos,u,v,w,c,m)
         ns+=1
@@ -66,7 +68,7 @@ ball :: proc(pos:V,r:f32,c:u32,m:f32=0){
     round(pos,X*r,Y*r,Z*r,c,m)
 }
 glow :: proc(pos:V,r:f32,c:u32,a:f32){
-    if nf>=len(flares) || dot(pos-view,front)<0.16{return}
+    if nf>=len(flares) || dot(pos-view,front)<0.16 || !in_view(pos,r*1.42){return}
     col:=rgb(c)
     flares[nf]={pos.x,pos.y,pos.z,r,col.x,col.y,col.z,a}
     nf+=1
@@ -113,56 +115,7 @@ flying :: proc(){
             glow(at,0.61,0x82ffdb,0.27)
         }
     }
-    a:=idx()
-    for i in 0..<s.charges[a] {
-        b:=&s.inputs[a][i]
-        q:=sat((f32(b.age)+partial)/f32(b.life))
-        bend:=gan(.Vortex,b.key)
-        suction:=gan(.Pull,b.key)
-        travel:=ease(q)*(1-0.14*q)+0.14*q*q
-        start:=b.origin
-        dest:=body+(unit(view-body)*0.7-Y*0.22)*size
-        r:=min(8,length(start-dest)*0.32)
-        elbow:=V{bend.x*0.95,0.69+suction.y*0.41,bend.y}*r
-        if b.kind==.Gift || b.kind==.Pack{
-            elbow=rightward*(0.45*bend.x)+Y*(0.42+0.35*suction.y)
-        }
-        loc:=lerp(start,dest,travel)+elbow*sin(PI*q)
-        radius:=0.48*(1-ease((q-0.72)/0.28)*0.93)
-        if b.kind==.Gift || b.kind==.Pack {
-            radius*=0.57
-            // Two fingers reach before the block moves. Track the actual
-            // carried cube with the same release phase as the mouth.
-            if i<3{
-                for j in 0..<2{
-                    side:=rightward*(1 if j==0 else -1)
-                    root:=dest+side*size*0.52
-                    joint:=lerp(root,loc,0.57)+side*(0.39+0.1*bend.x)-Y*0.36
-                    grip:=lerp(root,loc+side*(radius+0.035),ease(q*6))
-                    tube(root,joint,0.083*size,0x553667,-2)
-                    tube(joint,grip,0.061,0xc05787,-2)
-                    ball(grip,0.068,0xffac88)
-                }
-            }
-        }else{
-            radius*=1-0.29*ease(q*5)
-            radius=min(radius,length(loc-view)*0.076)
-        }
-        cube(loc,max(0.005,radius),int(b.tile),q*(3.4+2*bend.x))
-        if i%8==0 || i<8 {glow(loc,1.7*radius,0xffb24a,0.28)}
-        // A halo of resonant fragments follows each of the first gifts.
-        if b.kind==.Gift || (b.kind==.Pack && i<4) {
-            for j in 0..<26 {
-                note_point:=gan(.Resonance,b.key,j)
-                halo:=(rightward*note_point.x+upward*note_point.y)*(radius*(1.38+1.4*sin(q*PI)))
-                mote:=loc+halo+front*(0.16*sin(q*6+f32(j)))
-                light:u32=0xffd25a if j%3==0 else 0x72ffdc
-                dot_size:=radius*0.072
-                box(mote,X*dot_size,Y*dot_size,Z*dot_size,light,-1)
-                glow(mote,dot_size*8,light,0.66)
-            }
-        }
-    }
+    draw_arms()
     for c in chips{
         if c.life==0{continue}
         q:=sat((f32(c.life)-partial)/7)
@@ -216,12 +169,15 @@ draw_scene :: proc(){
 @(export)
 draw :: proc "c" (dt,aspect,fov,alpha,ui_time,strength:f32,title:i32) {
     context={}
-    nb=0;nr=0;nt=0;nf=0;ns=0
+    nb=0;nr=0;nt=0;nf=0;ns=0;segments=0
     poster=title!=0;motion=strength
     ratio=aspect;partial=(f32(s.frame%3)+alpha)/3
     time=(f32(s.clock)+partial)/20
     view=lerp(old_pos,p.pos,alpha)+Y*1.59
     front=look();lens=fov
+    // Leave room for both the feeding face and the world on the deck.
+    // Preserve the player's chosen lens on the ground.
+    if !island() && !p.surface {lens*=1.19*max(1,min(1.35,1.48/ratio))}
     if sky() && s.sky.layer==8 && s.sky.round==10 && s.sky.outcome!=0 {
         // The last choice is a short vignette, centred from the deck.
         // Blend out of the player's view without moving their character.
@@ -246,9 +202,11 @@ draw :: proc "c" (dt,aspect,fov,alpha,ui_time,strength:f32,title:i32) {
         }
     }
     rightward=unit(cross(front,Y));upward=cross(rightward,front)
+    prepare_terrain()
+    if !poster {ensure_rig()}
     draw_scene()
     camera={view.x,view.y,view.z,lens,front.x,front.y,front.z,time,
             rightward.x,rightward.y,rightward.z,ratio,upward.x,upward.y,upward.z,f32(idx()),
             f32(s.sky.layer),f32(s.season)/110,f32(s.weather),f32(growth),0,0,0,0}
-    art_count={i32(nb),i32(nr),i32(nt),i32(nf),i32(ns)}
+    art_count={i32(nb),i32(nr),i32(nt),i32(nf),i32(ns),i32(segments)}
 }

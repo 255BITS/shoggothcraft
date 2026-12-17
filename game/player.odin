@@ -22,8 +22,8 @@ spawn :: proc(here:V,yaw,pitch:f32) {
 }
 recall :: proc(){
     if island() {spawn(NEST,0,0.04)}
-    if garden(){spawn(DECK,-0.088,-0.048)}
-    if sky(){spawn(BRIDGE,0.045,-0.037)}
+    if garden(){spawn(DECK,-0.028,-0.056)}
+    if sky(){spawn(BRIDGE,-0.115,-0.036)}
     sound(8);note(13,35)
 }
 move_player :: proc(right,forward:f32){

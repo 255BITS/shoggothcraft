@@ -20,8 +20,8 @@ width :: proc()->int{
 }
 room :: proc()->bool {return s.charges[idx()]<MAX_FOOD}
 source_body :: proc()->V {
-    if garden() {return {42,5,3}}
-    if sky() {return {30,2,1}}
+    if garden() {return {40.1,9.0,-8.2}}
+    if sky() {return {17.6,5.2,-4}}
     return MOUTH
 }
 send :: proc(tile:u8,kind:Source,origin:V,worker:int) {
@@ -32,16 +32,17 @@ send :: proc(tile:u8,kind:Source,origin:V,worker:int) {
     reach_time:=condition(.Reach,min(3,level(s.mass)/3),k)
     pull:=condition(.Pull,min(3,level(s.mass)/3),k)
     grip:=gan(.Grip,k)
-    span:=int(22+min(39,d*0.64)+4*reach_time-4*pull+2*grip.x)
-    if island(){
-        if kind==.Gift && s.gifts<4{span=28+int(3*grip.y)}
-        if kind==.Hand {span=14+int(d*0.58)}
-        if kind==.Tip {span=17+int(min(28,d*0.66))}
-    }
-    if garden(){span=56}
-    if sky(){span=31+int(2*pull)}
+    span:=int(19+min(19,d*0.45)+2*reach_time-3*pull+2*grip.x)
+    if garden(){span=20+int(2*grip.y-2*pull)}
+    if sky(){span=26+int(2*pull)}
+    if kind==.Seed{span=38}
+    if kind==.Gift && s.gifts<4{span=21+int(3*grip.y)}
+    if kind==.Hand {span=max(14,span-4)}
     a:=idx()
-    s.inputs[a][s.charges[a]]=Bite{origin,source_body(),0,max(12,span),k,worker,tile,kind}
+    b:=&s.inputs[a][s.charges[a]]
+    b^=Bite{origin,origin,0,max(12,span)+catch_time(kind),k,worker,tile,kind}
+    init_load(s.charges[a],b)
+    if on_arm(b) {s.fleets[a][worker].returning+=1}
     s.charges[a]+=1
 }
 want_next :: proc(){
@@ -62,6 +63,7 @@ want_next :: proc(){
     s.misses=0
 }
 digest :: proc(b:^Bite){
+    if b.kind==.Seed{sound(5);return}
     if sky(){s.sky.delivered+=1;return}
     prior:=level(s.mass)
     happy:=int(b.tile)==s.wish
@@ -103,8 +105,12 @@ deliver :: proc(){
     n:=0
     for i in 0..<s.charges[a] {
         b:=&s.inputs[a][i];b.age+=1
-        if b.age>=b.life {digest(b)}
-        else {if n!=i{s.inputs[a][n]=b^};n+=1}
+        if carry(i,b) {
+            digest(b)
+        }else{
+            if n!=i {s.inputs[a][n]=b^; loads[n]=loads[i]}
+            n+=1
+        }
     }
     s.charges[a]=n
     if garden() && s.planet_eaten==65536 {
@@ -142,7 +148,7 @@ offer :: proc(manual:bool){
         if manual {note(2,38);sound(11)}
         return
     }
-    from:=eye()+look()*1.4+unit(cross(look(),Y))*0.42-Y*0.35
+    from:=eye()+look()*1.69+unit(cross(look(),Y))*0.728-Y*0.284
     send(t,.Gift if manual else .Pack,from,0)
     pull:=condition(.Pull,min(3,s.fed/6),s.serial)
     s.raid=max(1,int(f32(BEAT[min(10,level(s.mass))])*(0.96-0.17*pull)))

@@ -20,85 +20,24 @@ formation :: proc(i,count:int)->V{
 }
 cutters :: proc(){
     n:=tips()
-    last:=garden() && s.ending>0
-    fold:=ease(f32(s.ending)/81)
-    for i in 0..<n{
-        t:=time*0.9+f32(i)*1.82
-        at:V
-        lit:=false
-        if sky() {at=station(i,time);lit=s.sky.active && (i%6==0)}
-        else{
-            q:=&s.fleets[idx()][i]
-            at=lerp(q.prev,q.pos,partial)
-            lit=q.gold>0 || q.cell>0 && q.age>=q.duration-4
-            if len2(at)<0.0001 {at=body}
-        }
-        if sky() && s.sky.outcome!=0 {
-            final:=ease(f32(s.sky.timer)/86)
-            if s.sky.outcome==1 {
+    if garden() && s.ending>0 || sky() && s.sky.outcome!=0 {
+        // The arms unfurl into one final expression after the last bite.
+        fold:=ease(f32(s.ending)/81)
+        if sky() {fold=ease(f32(s.sky.timer)/86)}
+        for i in 0..<n{
+            goal:=formation(i,n)
+            if sky() && s.sky.outcome==1{
                 g:=gan(.Bloom,177,i)
-                leaf:=V{8,5.7,4.1}+V{g.x*4.1,g.y*3.74,2.6*sin(f32(i)+time*0.2)}
-                at=lerp(at,leaf,final)
-                if i%3==0 {glow(at,0.52,MINT,final*0.55)}
-            }else{
-                halo:=formation(i,n)*0.39+V{8,1.6,3.2}
-                at=lerp(at,halo,final);lit=true
+                goal=V{8,5.7,4.1}+V{g.x*4.1,g.y*3.74,2.6*sin(f32(i)+time*0.2)}
+            }else if sky(){goal=goal*0.39+V{8,1.6,3.2}}
+            at:=lerp(body,goal,fold)
+            radius:f32=(0.41 if garden() else 0.165)*fold
+            if sky() && s.sky.outcome==1 {
+                if i%3==0 {glow(at,0.52,MINT,fold*0.55)}
+                radius*=1-0.98*ease(f32(s.sky.timer)/93)
             }
+            if radius>0.016{bud(at,radius,i,true,false)}
         }
-        if last {at=lerp(at,formation(i,n),fold)}
-        tip_pos[i]=at
-        parent:=body
-        if !island() && i>=16{parent=tip_pos[i%16]}
-        if i>=128{parent=tip_pos[i%128]}
-        if (!last || fold<0.94) && (!sky() || s.sky.outcome==0 || s.sky.timer<48) {
-            if dot(parent-view,front)>0 || dot(at-view,front)>0{
-                g:=gan(.Tendril,123,i)
-                diff:=at-parent
-                u:=unit(cross(Y,unit(diff)))
-                length0:=min(length(diff),30)
-                joint:=parent
-                links:=9 if island() || i<16 else (4 if i<128 else 1)
-                width0:f32=0.077 if island() else (0.35 if i<16 else (0.15 if i<128 else 0.054))
-                if sky(){width0*=0.56}
-                for j in 1..=links {
-                    q:=f32(j)/f32(links)
-                    wave:=g.x*sin(t+q*4)+0.34*worm(t,j)
-                    nxt:=lerp(parent,at,q)+
-                        (u*(wave*0.13)+Y*((0.11*g.y+0.05*cos(t*2.1+q*5))+(0.30 if island() else 0.25)))*length0*sin(q*PI)
-                    width:=width0*(1.3-0.65*q)*(1-fold)
-                    tube(joint,nxt,width,tip_color(i),-2)
-                    if j<links && links>4 {ball(nxt,width*1.07,tip_color(i),-2)}
-                    if lit && j%3==0 {ball(nxt,width*1.64,GOLD,-1)}
-                    joint=nxt
-                }
-            }
-        }
-        radius:f32=0.183 if island() else (0.67 if i<128 else 0.36)
-        if sky(){radius*=0.59}
-        if sky() && s.sky.outcome==1 {
-            radius*=1-0.98*ease(f32(s.sky.timer)/93)
-            if radius<0.021{continue}
-        }
-        bud(at,radius,i,lit || last,i<64 && !last)
-    }
-    for b in beams {
-        if b.life<=0 {continue}
-        if b.worker== -1 {
-            if p.drill==0 {continue}
-            c:u32=0xffdb70 if b.heavy else 0xff9ba5
-            tube(b.anchor,b.point,0.017*f32(b.life)*0.31,c,-1)
-            if b.heavy {glow(b.point,0.8,c,0.48)}
-        }else{
-            c:u32=0xffcc39 if b.heavy else 0xf575ac
-            tube(b.anchor,b.point,0.014 if island() else 0.029,c,-1)
-        }
-    }
-    if sky() && s.sky.outcome==2 && s.sky.timer<65 {
-        t:=ease(f32(s.sky.timer)/65)
-        end:=body+unit(view-body)*size
-        bite:=lerp(V{8,0.5,5},end,t)+Y*(2.4*sin(PI*t))
-        cube(bite,0.5*(1-ease((t-0.7)*3.34)),19,t*4.4)
-        glow(bite,2.3,GOLD,1-t)
     }
     if sky() && s.sky.round==10 && s.sky.layer==8 && s.sky.outcome==1 {
         growth0:=ease(f32(s.sky.timer)/90)
@@ -118,7 +57,7 @@ cutters :: proc(){
     }
 }
 tool :: proc(){
-    if sky() && s.sky.round==10 {return}
+    if near || sky() && s.sky.round==10 {return}
     u:=rightward;v:=upward;f:=front
     swing:=sin(f32(p.swing)*PI/7)
     motion0:=0.024*sin(p.gait)*motion
@@ -158,7 +97,7 @@ tool :: proc(){
                 if k==2 {a,b,d=Z,X,Y}
                 for side in 0..<4{
                     corner:=c+b*(0.503* f32(2*(side%2)-1))+d*(0.503*f32(2*(side/2)-1))
-                    tube(corner-a*0.503,corner+a*0.503,0.006,0xffefbc if editable(target.id) else 0xcf7991,-1)
+                    tube(corner-a*0.503,corner+a*0.503,0.006,0xd2f8ff if editable(target.id) else 0xcf7991,-1)
                 }
             }
             if p.progress>0 {
@@ -178,8 +117,8 @@ tool :: proc(){
     power:=f32(s.tech-3+s.rank)/10
     charged:=p.streak==3
     tone:u32=0x7cf3ff if s.tech<=4 else (0xff9c56 if s.tech<7 else 0xf89eff)
-    if charged {tone=0xffce39}
-    at:=base0-v*0.051*kick-f*0.048*kick
+    if charged {tone=0x6affd5}
+    at:=base0-v*(0.074+0.051*kick)+u*(0.082*power)-f*0.048*kick
     d:=unit(f-u*0.45+v*0.38)
     h:=unit(cross(d,v))
     z:=cross(h,d)
@@ -215,16 +154,10 @@ tool :: proc(){
     ball(tip,0.054+0.04*kick,tone,-1)
     glow(tip,0.41,tone,0.55)
     if !dig_hit {return}
-    tube(tip,dig_point,0.012+power*0.017,0xffedba,-1)
-    for j in 0..<3 {
-        a:=f32(j)*2.094+time*(7+hot*4)
-        root:=tip+(h*cos(a)+z*sin(a))*r*0.81
-        tube(root,dig_point,0.008+0.006*power,tone,-1)
-    }
     if p.pulse>0 {
         hit:=dig_point-front*0.15
         a:=(1-kick+0.26)*(0.71+power*1.5)
-        ring(hit,u*a,v*a,0.032,tone,-1,18)
+        ring(hit,u*a,v*a,0.035,tone,-1,18)
         glow(hit,1.8+power*1.7,tone,0.76*kick)
     }
 }

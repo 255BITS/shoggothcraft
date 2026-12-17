@@ -50,10 +50,10 @@ MAX_BITE :: 88
 MAX_FOOD :: 6144
 MAX_WORK :: 1024
 
-Source :: enum u8 {Gift, Pack, Hand, Tip, Wild, Orbit}
+Source :: enum u8 {Gift, Pack, Hand, Tip, Wild, Orbit, Seed}
 Bite :: struct {
-    origin: V,
-    dest: V,
+    origin: V, // Original voxel centre or the player's offering point.
+    dest: V,   // Current wrist, including during the approach.
     age, life, key, worker: int,
     tile: u8,
     kind: Source,

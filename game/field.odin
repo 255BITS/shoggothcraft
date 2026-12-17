@@ -21,11 +21,17 @@ leases: [SIZE]i16
 surface:[90000]int
 reverse:[SIZE]i32
 visible:int
-// Each face carries its material, normal and four samples of voxel AO.
-faces:[435000][4]f32
+// Three byte-sized coordinates fit exactly in one float at these world
+// sizes. The second carries material, normal and four samples of voxel AO.
+#assert(W<256 && H<256 && D<256)
+Face :: [2]f32
+faces:[435000]Face
+outward:[435000]Face
 face_ids:[435000]int
 where_face:[SIZE*6]int
 n_faces,revision:int
+uploaded,n_outward,version:int
+last_camera:I
 Hit :: struct {id:int, normal:I, distance:f32, at:V}
 cell :: proc(v:I)->int {
     x:=v.x+38;y:=v.y+36;z:=v.z+36
@@ -114,9 +120,9 @@ refresh :: proc(id:int){
                 face_ids[mark]=key
                 where_face[key]=mark+1
             }
-            v:=base(id)
+            xyz:=id%W | ((id/W)%H)<<8 | (id/WH)<<16
             bits:=int(raw&63)+64*k+512*ao_code(id,k)
-            faces[mark]={v.x,v.y+0.5,v.z,f32(bits)}
+            faces[mark]={f32(xyz),f32(bits)}
         } else if mark>=0 {
             n_faces-=1
             faces[mark]=faces[n_faces]
@@ -129,7 +135,9 @@ refresh :: proc(id:int){
     if m<0 && any_face {
         surface[visible]=id
         visible+=1;reverse[id]=i32(visible)
+        if !sky() && mineable(id) && leases[id]==0{update_target(id,true)}
     } else if m>=0 && !any_face {
+        update_target(id,false)
         visible-=1
         surface[m]=surface[visible]
         reverse[surface[m]]=i32(m+1)
@@ -145,18 +153,20 @@ change :: proc(id:int,tile:u8){
     revision+=1
 }
 bind_area :: proc(){
+    rig={}
     field=&s.mat[idx()]
     for k in 0..<n_faces {where_face[face_ids[k]]=0}
     for k in 0..<visible {reverse[surface[k]]=0}
     n_faces=0;visible=0
+    available={};totals={}
     for id in 0..<SIZE {
         leases[id]=0
         if field[id]!=0 && exposed(id) {refresh(id)}
     }
     if !sky(){
-        for i in 0..<tips(){
+        for i in 0..<workers(){
             tip:=&s.fleets[idx()][i]
-            if tip.cell>0 && !sky() {leases[tip.cell]=i16(i+1)}
+            if tip.cell>0 {leases[tip.cell]=i16(i+1);update_target(tip.cell,false)}
         }
     }
     revision+=1
@@ -223,10 +233,28 @@ load_sky :: proc(){
     m[cell({8,0,5})]=19|LOCKED
     s.orbit_loaded=true
 }
+// Visibility of an axis-aligned voxel face can only change when the
+// camera crosses a cell boundary. Turning does not invalidate the upload.
+prepare_terrain :: proc(){
+    cam:=grid(view)
+    if last_camera==cam && uploaded==revision{return}
+    last_camera=cam;uploaded=revision
+    v:=cam+I{38,36,36}
+    n_outward=0
+    for j in 0..<n_faces{
+        a:=faces[j]
+        axis:=int(a[1])>>6 & 7
+        pos:=(int(a[0])>>uint((axis/2)*8)) & 255
+        delta:=v[axis/2]-pos
+        if (axis&1==0 && delta<=0) || (axis&1!=0 && delta>=0){continue}
+        outward[n_outward]=a
+        n_outward+=1
+    }
+    version+=1
+}
 @(export)
-terrain :: proc "c" ()->rawptr{return &faces}
+terrain :: proc "c" ()->rawptr{return &outward}
 @(export)
-surface_version :: proc "c" ()->i32{return i32(revision)}
+surface_version :: proc "c" ()->i32{return i32(version)}
 @(export)
-face_count :: proc "c" ()->i32{return i32(n_faces)}
-
+face_count :: proc "c" ()->i32{return i32(n_outward)}

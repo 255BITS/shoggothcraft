@@ -1,5 +1,6 @@
+const tentacles=n=>number(n)+' tentacle'+(n===1?'':'s');
 const number=n=>Math.floor(n).toLocaleString('en-US');
-const UPGRADES=['Double pick speed','Drop magnet','First tendril + drill','Twin jaw','Fang','Ripper','Maw','Crusher','Rift','World Eater','Sky bridge'];
+const UPGRADES=['Double pick speed','Drop magnet','First tentacle + drill','Twin jaw','Fang','Ripper','Maw','Crusher','Rift','World Eater','Sky bridge'];
 const WIDTH=[0,0,0,1,2,4,6,9,13,18,25];
 const SKIES=['The copper belt','Honeycomb moon','Little blue','The ringmaker','Sunday system','Binary nursery','Pinwheel','The deep field','Everything'];
 const GREET=['Look! The same hands. A much bigger rock.','I found a moon with a soft middle.','That little blue one has weather.','I kept the ring. It fits around a tooth.','You can fit a whole planet in one trip now.','Both suns agreed to tick the same box.','Ten thousand little lights. All thumbs up.','I asked every galaxy. Nobody said no twice.','I left the first block for you.'];
@@ -32,10 +33,10 @@ function gameplayUI(){
  'Reach 16,384 kg or empty the quarry.',
  '',
  'You can let go now. I can reach.',
- tech===3?'I grew us a hand.':tech===10?'128 hands. Eat the island.':UPGRADES[Math.max(0,tech-1)]+' unlocked.',
+ tech===3?'My first tentacle. Watch me grab.':tech===10?'128 tentacles. Eat the island.':UPGRADES[Math.max(0,tech-1)]+' unlocked.',
  'The Garden  ·  2¹⁶ = 65,536 blocks',
  'Next doubling at '+number(h[26])+' swallowed.',
- number(h[26])+' eyes  ·  double bite ×'+[50,60,72,88][rank],
+ tentacles(h[26])+'  ·  double bite ×'+[50,60,72,88][rank],
  'Inside the Garden. Watch your footing.',
  'That vein slipped away.',
  'Welcome back.',
@@ -50,17 +51,17 @@ function gameplayUI(){
  if(!zone){
    if(near){
      const goal=tech===2&&(hand<16||gifts<4);
-     if(gifts<4&&h[23])main='…';
+     if(gifts<4&&h[23])main=BLOCKS[h[171]]+' &nbsp;·&nbsp; '+(h[158]?'In Pip’s grip':'Offered');
      else main='Pip wants '+BLOCKS[wish]+' ×'+want+' &nbsp;·&nbsp; '+number(mass)+' kg &nbsp;·&nbsp; '+number(money)+' cr';
      const give=last&&!sel?'Eat a planet':offer?'Give '+BLOCKS[offer]:'Bring a block';
      let buy=goal?Math.min(4,gifts)+'/4 gifts  '+Math.min(16,hand)+'/16 cuts':last?(can?'Sky bridge':'Sky at 16,384 kg'):UPGRADES[tech]+' · '+number(2**tech)+' cr';
-     sub=key(alt)+give+' &nbsp; '+(can?key(fire):fire+' ')+buy;
+     if(gifts>=4||!h[23])sub=key(alt)+give+' &nbsp; '+(can?key(fire):fire+' ')+buy;
    }else if(hand===0) {
       main=hold+'to mine copper';sub=mode==='keys'?'WASD to walk &nbsp;·&nbsp; Mouse to look':mode==='pad'?'Left stick to walk &nbsp;·&nbsp; Right stick to look':'Move with the stick &nbsp;·&nbsp; Drag to look';
    }else if(h[47]===0&&n===0)main='Walk up to the loose block to collect it.';
    else if(gifts===0&&n>0)main='Turn right. Walk up to the smile to feed Pip.';
    else if(gifts<4&&hand>0&&tech<=2&&!n)main=hold+'for another gift';
-   else if(tech<3 && gifts>=4 && hand<16)main='Mine by hand &nbsp; '+key(hand+' / 16')+'for your first tendril';
+   else if(tech<3 && gifts>=4 && hand<16)main='Mine by hand &nbsp; '+key(hand+' / 16')+'for your first tentacle';
    else if(tech<3 && can)main='Return to the smile &nbsp; · &nbsp; '+UPGRADES[tech]+' ready';
    else if(tech>=3&&h[122]===0&&sel===0)main=press+'on rock to try your drill';
    else if(last && h[45]<barUntil && !sel)main='Face Pip and press '+key(alt)+'to eat a planet';
@@ -69,7 +70,7 @@ function gameplayUI(){
    }
    if(h[125]>0)mini='Recalling '+Math.floor(h[125]*4)+'%';
    if(prefs.tips&&tech>=3&&!near&&!toast&&!blink&&h[45]<barUntil){
-     mini=tool+' &nbsp; '+(sel===0?UPGRADES[tech-1]+' ×'+WIDTH[tech]+' &nbsp; '+key(number(tips)+' tips'):key(alt)+'place block')
+     mini=tool+' &nbsp; '+(sel===0?UPGRADES[tech-1]+' ×'+WIDTH[tech]+' &nbsp; '+key(tentacles(tips)):key(alt)+'place block')
    }
  }else if(zone===1){
    const need=[4096,16384,32768,0][rank];
@@ -78,10 +79,10 @@ function gameplayUI(){
      if(end>85)sub=key(fire)+'Sky bridge &nbsp; '+key(alt)+'Home';
    }else{
      if(h[46]<171 || h[20]===0 || h[24]>0 || (need&&eaten>=need)){
-        main=number(tips)+' tips &nbsp; '+number(eaten)+' eaten &nbsp; '+number(h[23])+' in flight';
+        main=tentacles(tips)+' &nbsp; '+number(h[158])+' held &nbsp; '+number(eaten)+' eaten';
         sub=key(fire)+'Drill &nbsp; '+(need?key(prev)+(eaten>=need?'Grow · '+number(need/2)+' cr':'Grow at '+number(need))+' &nbsp; ':'')+key(next)+(surface?'Recall':'Land')+' &nbsp; '+key(alt)+'Home';
      }
-     if(h[20]>0&&need&&eaten>=need)mini=key(prev)+'Double to '+number(2*tips)+' tips';
+     if(h[20]>0&&need&&eaten>=need)mini=key(prev)+'Double to '+tentacles(2*tips);
    }
  }else{
    if(i===8&&j===10&&h[36]===0){

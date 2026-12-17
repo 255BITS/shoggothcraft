@@ -32,9 +32,8 @@ function setMode(m){
 function checksum(bytes){
  let x=2166136261;for(let i=0;i<bytes.length;i++)x=Math.imul(x^bytes[i],16777619);return x>>>0;
 }
-function pack(){
+function pack(data,mass,clock,when){
  // Save the complete physical state including reserved cells and cargo.
- const data=new Uint8Array(e.memory.buffer,e.state_ptr(),e.state_size());
  const buf=new Uint8Array(data.length*2);
  let used=0;
  for(let i=0;i<data.length;){
@@ -47,7 +46,7 @@ function pack(){
  }
  let str='';
  for(let i=0;i<used;i+=8192)str+=String.fromCharCode(...buf.subarray(i,Math.min(i+8192,used)));
- return JSON.stringify({when:Date.now(),v:1,len:data.length,hash:checksum(data),mass:h[1],clock:h[45],body:btoa(str)});
+ return JSON.stringify({when,v:1,len:data.length,hash:checksum(data),mass,clock,body:btoa(str)});
 }
 function unpack(s){
  if(!s||s.v!==1||s.len!==e.state_size())throw Error('Old save');
@@ -77,14 +76,48 @@ function readSave(){
   }
  }catch{}
 }
-let failedSave=false;
+// Compress and checksum periodic snapshots off the render thread. Pausing
+// or leaving the page still writes synchronously. A late response must
+// never replace a newer snapshot or resurrect a cleared run.
+let failedSave=false,saveGeneration=0,encoder=null,localOnly=false;
+function saveError(){
+ if(!failedSave)notify('Saving is unavailable here. Keep this tab open.');
+ failedSave=true
+}
+function commitSave(raw){
+ try{localStorage.setItem(saveKey+(1-slot),raw);slot=1-slot;failedSave=false}
+ catch{saveError()}
+}
+function workerEncoder(){
+ const script=[checksum.toString(),pack.toString(),
+   'self.onmessage=({data:d})=>postMessage([d[0],pack(d[1],d[2],d[3],d[4])]);'].join('\n');
+ const url=URL.createObjectURL(new Blob([script],{type:'text/javascript'}));
+ let worker;
+ try{worker=new Worker(url)}finally{URL.revokeObjectURL(url)}
+ worker.onmessage=({data:[id,raw]})=>{
+   if(id===saveGeneration&&started)commitSave(raw)
+ };
+ worker.onerror=err=>{
+   err.preventDefault();worker.terminate();localOnly=true;encoder=null;save(true)
+ };
+ return worker
+}
 function save(force=false){
  if(!started||!ready)return;
  const now=Date.now();
  if(!force&&now-lastSave<14000)return;
  lastSave=now;
- try{const raw=pack();localStorage.setItem(saveKey+(1-slot),raw);slot=1-slot;failedSave=false}
- catch(err){if(!failedSave)notify('Saving is unavailable here. Keep this tab open.');failedSave=true}
+ const id=++saveGeneration;
+ const data=new Uint8Array(e.memory.buffer,e.state_ptr(),e.state_size());
+ if(!force&&!localOnly){
+   try{
+     if(!encoder)encoder=workerEncoder();
+     const snapshot=data.slice();
+     encoder.postMessage([id,snapshot,h[1],h[45],now],[snapshot.buffer]);
+     return
+   }catch{localOnly=true}
+ }
+ try{commitSave(pack(data,h[1],h[45],now))}catch{saveError()}
 }
 function resetInputs(){
  keys.clear();buttons=pressed=gamepadBits=0;touchX=touchY=gamepadX=gamepadY=mx=my=0;
@@ -113,6 +146,7 @@ function go(){
  lock();
 }
 function newRun(){
+ saveGeneration++;
  for(let i=0;i<2;i++)try{localStorage.removeItem(saveKey+i)}catch{}
  started=false;saved=null;e.fresh();barCache='';go();
 }
@@ -145,7 +179,7 @@ function menu(name,back=''){
  };
  const [fire,alt,prev,next,jump,bag,esc]=labels();
  if(name==='pause'){
-   block('<b>'+number(h[1])+' kg</b> &nbsp; '+number(h[2])+' credits &nbsp; '+number(h[6])+' tips');
+   block('<b>'+number(h[1])+' kg</b> &nbsp; '+number(h[2])+' credits &nbsp; '+tentacles(h[6]));
    button('Resume',go,'gold');
    const pair=block('','pair');
    button('How to play',()=>menu('guide','pause'),'',pair);button('Settings',()=>menu('options','pause'),'',pair);
@@ -162,8 +196,8 @@ function menu(name,back=''){
    if(mode==='keys')pairs.push(['Shift','Protect your pack'],['← ↑ ↓ →','Look without mouse lock'],['F / X','Use / mine']);
    if(mode==='pad')pairs.push(['Right stick click','Protect your pack']);
    block(pairs.map(([a,b])=>'<span>'+a+'</span><div>'+b+'</div>').join(''),'controls');
-   block('<p>Feed four gifts one at a time. Each doubling pays growth credits. Mine 16 natural blocks and buy the first tendril. Hold <b>'+alt+'</b> on rock with your pick to drill. With a block selected it builds. Look straight up while drilling to recall.</p>');
-   block('<p>In the Garden, hold <b>'+fire+'</b> to drill. Use <b>'+prev+'</b> to double your tendrils, <b>'+next+'</b> to land or recall, and <b>'+alt+'</b> to return home. In orbit, choose a route before launch. Tap to catch the returning blocks. Matching Pip’s prediction adds a bonus.</p>');
+   block('<p>Feed four gifts one at a time. Each doubling pays growth credits. Mine 16 natural blocks and buy the first tentacle. Hold <b>'+alt+'</b> on rock with your pick to drill. With a block selected it builds. Look straight up while drilling to recall.</p>');
+   block('<p>In the Garden, hold <b>'+fire+'</b> to drill. Use <b>'+prev+'</b> to double your tentacles, <b>'+next+'</b> to land or recall, and <b>'+alt+'</b> to return home. In orbit, choose a route before launch. Tap to catch the returning blocks. Matching Pip’s prediction adds a bonus.</p>');
    button('Got it',closeMenu,'gold');
  }else if(name==='options'){
    const slider=(which,label,lo,hi,delta,suffix,scale=1)=>{

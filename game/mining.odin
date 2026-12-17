@@ -2,12 +2,9 @@ package shoggothcraft
 
 // All three attacks commit to the same exposed cell list. Newly exposed
 // faces immediately become valid for the next cut in a burst.
-Slice :: struct {anchor,point:V, life,worker:int, heavy:bool}
 Chip :: struct {pos,vel:V,life,kind:int,scale:f32}
 chips:[1240]Chip
 chip_head:int
-beams:[750]Slice
-beam_head:int
 burst :: proc(loc:V,mat,num:int,scale:f32){
     for j in 0..<num{
         q:=gan(.Fracture,s.serial*27+s.clock+int(loc.y),j+chip_head)
@@ -16,13 +13,8 @@ burst :: proc(loc:V,mat,num:int,scale:f32){
         chip_head=(chip_head+1)%len(chips)
     }
 }
-beam :: proc(a,b:V,n,i:int,heavy:bool){
-    beams[beam_head]=Slice{a,b,n,i,heavy}
-    beam_head=(beam_head+1)%len(beams)
-}
 decay :: proc(){
     for &c in chips {if c.life>0 {c.pos+=c.vel;c.vel.y-=0.019;c.life-=1}}
-    for &b in beams {if b.life>0 {b.life-=1}}
 }
 cut :: proc(id:int,kind:Source,i:int)->bool{
     if !room() || !mineable(id) || !exposed(id){return false}
@@ -83,7 +75,7 @@ drill_tick :: proc(active:bool){
                 if !mineable(id) || !safe(id,p.pos){continue}
                 ray:=center(id)-v
                 score:=dot(unit(ray),d)
-                if score>high && len2(ray)<r*r{high=score;best=id}
+                if (score>high || score==high && id<best) && len2(ray)<r*r{high=score;best=id}
             }
             if best>0 {hit=trace(v,unit(center(best)-v),r)}
         }
@@ -103,10 +95,6 @@ drill_tick :: proc(active:bool){
     while_loop: for a<n && total<capacity{
         id:=queue[a];a+=1
         if !cut(id,.Hand,-1){continue}
-        pos:=center(id)
-        if total==0 || total%max(2,capacity/9)==1 {
-            beam(first,pos,6,-1,heavy)
-        }
         total+=1
         bias:=gan(.Vein,k,total)
         off:=int(3.5+2.3*bias.x)
@@ -131,7 +119,6 @@ drill_tick :: proc(active:bool){
             chip:=trace(v,scatter,r)
             if !mineable(chip.id) || !cut(chip.id,.Hand,-1){continue}
             total+=1
-            beam(first,center(chip.id),5,-1,heavy)
             for off in STEPS {
                 if total>=capacity {break}
                 if cut(chip.id+off,.Hand,-1){total+=1}
@@ -152,24 +139,22 @@ drill_tick :: proc(active:bool){
     last_action=s.clock
     sound(12 if heavy else 9,min(1.2,0.6+f32(total)*0.014))
 }
-
 line_open :: proc(id:int,where_from,d:V)->bool {
     length_d:=length(d)
     return trace(where_from,d/max(0.001,length_d),length_d+0.4).id==id
 }
 candidate :: proc(i:int,origin:V,nearby:bool)->int{
-    if visible==0{return 0}
+    remaining:=totals[1]
+    if remaining==0{return 0}
     k:=s.clock*151+i*941+1337
     view:=look();cam:=eye()
     call:=focus_time>0 && dot(view,unit(center(focus_cell)-cam))>0.83
     best:=0
     top:f32= -99999
-    tests:=30 if island() else 12
-    // Sampling the indexed surface avoids a scan of the entire mass. A
-    // second pass handles the last few chips mixed with permanent decking.
+    tests:=min(remaining,21 if island() else 10)
     for j in 0..<tests {
-        id:=surface[int(hash(u64(k+j))%u64(visible))]
-        if !mineable(id) || leases[id]!=0 || !safe(id,p.pos){continue}
+        id:=nth_target(j if tests==remaining else int(hash(u64(k+j))%u64(remaining)))
+        if !safe(id,p.pos){continue}
         pos:=center(id)
         d:=pos-cam
         aim:=dot(unit(d),view)
@@ -186,89 +171,74 @@ candidate :: proc(i:int,origin:V,nearby:bool)->int{
         }
         if score>top{best=id;top=score}
     }
-    if best==0{
-        for j in 0..<min(visible,360){
-            id:=surface[(k+j)%visible]
-            if mineable(id) && leases[id]==0 && safe(id,p.pos){return id}
-        }
-    }
     return best
 }
-station :: proc(i:int,t:f32)->V{
-    a:=gan(.Swarm,77,i)
-    b:=gan(.Writhe,593,i)
-    yaw:=f32(i)*2.399963+0.106*t+0.13*a.x
-    r:=32.4+2.3*a.y+1.24*sin(t*0.67+b.x)
-    if sky(){r=13.4+1.7*a.y}
-    return {r*cos(yaw),r*0.9*sin(yaw)+0.92*sin(t+b.y),b.y*r*0.39+0.11*r}
+
+// Additional fingers branch out with hunger. An upgraded finger still
+// needs its own contact, its own block and a free hand after delivery.
+workers :: proc()->int{
+    count:=tips()
+    if !island() || count==0{return count}
+    forks:=1
+    if level(s.mass)>=6{forks+=1}
+    if s.tech>=7{forks+=2}
+    if p.samples==15{forks*=2}
+    extra:=min(128,1<<uint(min(7,max(0,level(s.mass)-6)))) if level(s.mass)>=6 else 0
+    return min(MAX_WORK,count*forks+extra)
 }
 swarm_tick :: proc(){
-    if sky(){return}
-    count:=tips()
-    if count==0{return}
-    clock:=s.clock
+    count:=workers()
+    if sky() || count==0{return}
+    main_count:=tips()
+    socket:=rig.face.mouth
     for i in 0..<count{
         b:=&s.fleets[idx()][i]
-        b.prev=b.pos
-        if b.age==0 && b.cell==0 && b.pos==(V{}) {
-            b.pos=source_body() if island() else station(i,f32(clock)/20)
-            b.prev=b.pos
-            b.duration=(i*13)%21
+        if b.returning>0{continue}
+        if b.age==0 && b.cell==0 && b.pos==(V{}){
+            b.pos=socket;b.prev=socket
+            b.duration=1+(i*13)%22
         }
+        vel:=b.pos-b.prev
+        b.prev=b.pos
         b.age+=1;b.gold=smin(b.gold,1)
+        wild:=island() && i>=main_count
+        if b.cell!=0 && (!mineable(b.cell) || !safe(b.cell,p.pos)){
+            release(b.cell);b.cell=0;b.age=0;b.duration=5
+            rig.misses+=1
+        }
         if b.cell==0 && b.age>=b.duration && (!garden() || s.planet_cut<65536){
-            id:=candidate(i,b.pos,false)
+            id:=candidate(i,source_body(),wild && i%3==0)
             if id!=0 {
-                b.cell=id;leases[id]=i16(i+1);b.age=0
+                b.cell=id;leases[id]=i16(i+1);b.age=0;update_target(id,false)
                 b.target=center(id)
-                b.duration=24 if garden() else max(9,min(75,int(length(b.target-b.pos)*1.54)+5))
-                if focus_time>0 && length(b.target-center(focus_cell))<16 {b.gold=20}
+                move:=gan(.Swarm,188,i)
+                stretch:=condition(.Reach,min(3,level(s.mass)/3),id+i)
+                b.duration=clamp(14+int(3.5*move.x+2*stretch),10,19)
+                if island(){
+                    b.duration+=int(min(18,length(b.target-source_body())*0.51))
+                    if s.tech<5{b.duration+=5}
+                }
+                if s.bonus>0 && s.boon==2 {b.duration=max(8,b.duration*3/4)}
+                if focus_time>0 && length(b.target-center(focus_cell))<16 {b.gold=b.duration}
+                picked[i]=0
+                rig.approaches+=1
             }else{b.duration=7;b.age=0}
         }
-        if garden(){
-            pos:=station(i,f32(clock)/20)
-            if b.cell!=0 {
-                grip:=gan(.Grip,s.clock/30,i)
-                pos+=unit(b.target-pos)*(1.7+0.42*grip.y)*ease(f32(b.age)/18)
-            }
-            b.pos=lerp(b.pos,pos,0.16)
-        }else{
-            goal:=MOUTH+Y*1.3
-            if b.cell!=0 {
-                a:=gan(.Swarm,188,i)
-                goal=b.target+V{a.x*0.6,0.93+0.19*a.y,0.5}
-            }
-            d:=goal-b.pos
-            b.pos+=unit(d)*min(0.675,length(d)*0.39)
+        if b.cell==0{
+            b.pos=lerp(b.pos,socket,0.38)
+            continue
         }
-        if b.cell==0 || b.age<b.duration{continue}
-        id:=b.cell;leases[id]=0;b.cell=0
-        b.age=0;b.duration=8 if garden() else 12
-        if s.bonus>0 && s.boon==2 {b.duration/=2}
-        if !cut(id,.Tip,i){b.duration=3;continue}
-        beam(b.pos,center(id),5,i,b.gold>0)
-        if !garden(){
-            n:=8 if p.samples==15 else 4
-            for l in 0..<n-1 {
-                turn:=int(3.5+1.3*gan(.Grip,id,l).x+1.4*gan(.Vein,id,l).y)
-                ok:=false
-                for a in 0..<6 {
-                    nb:=id+STEPS[(a+turn)%6]
-                    if leases[nb]==0 && cut(nb,.Tip,i) {
-                        beam(b.pos,center(nb),5,i,b.gold>0)
-                        ok=true;id=nb;break
-                    }
-                }
-                if !ok{break}
-            }
-        }
+        route:=route_for_arm(i,b)
+        q:=ease(f32(b.age)/f32(max(1,b.duration)))
+        goal:=path(route,b.target,q,1,socket)
+        b.pos=drive(b.pos,vel,goal,0.67,min(0.12+rig.face.scale*0.031,(1-q)*3))
+        if q<1 || len2(b.pos-b.target)>0.013{continue}
+        id:=b.cell
+        b.age=0;b.duration=5
+        leases[id]=0;b.cell=0
+        if !cut(id,.Wild if wild else .Tip,i){release(id);continue}
+        rig.contacts+=1
+        rig.worst_contact=max(rig.worst_contact,length(b.pos-center(id)))
         if i==0 || (i<9 && s.clock%9==0) {sound(14,0.4)}
-    }
-    if island() && level(s.mass)>=6 && s.clock%max(1,32>>uint(min(5,level(s.mass)-6)))==0 {
-        n:=clamp(level(s.mass)-8,1,6)
-        for k in 0..<n {
-            id:=candidate(count+k,MOUTH,true)
-            if id>0 && length(center(id)-MOUTH)<reach()*1.6 && cut(id,.Wild,-2) {beam(MOUTH,center(id),4,-2,true)}
-        }
     }
 }

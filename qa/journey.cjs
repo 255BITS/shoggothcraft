@@ -34,7 +34,7 @@ const url=process.argv[2]||'http://127.0.0.1:8146/';
         if(matches())break;
       }
       gameplayUI();draw(false,0);
-      const ints=new Int32Array(e.memory.buffer,e.inst(4),5);
+      const ints=new Int32Array(e.memory.buffer,e.inst(4),6);
       return {matches:matches(),used,frames,zone:h[0],tips:h[6],cut:h[14],eaten:h[15],cargo:h[23],mass:h[1],skies:h[137],draws:[...ints]};
     },[stage,inputs.slice(cursor)]);
     assert.ok(result.matches,stage+' '+JSON.stringify(result));

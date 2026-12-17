@@ -38,12 +38,17 @@ tick :: proc(){
     s.msg_time=smin(s.msg_time,1)
     focus_time=smin(focus_time,1)
     decay()
+    solve_rig()
     deliver()
     switch s.area{
     case .Cove:island_tick()
     case .Garden:garden_tick()
     case .Sky:orbit_tick()
     }
+    // Rebuild the exact aiming bias when a drill is saved mid-burst.
+    s.sky.reserved[0]=focus_id;s.sky.reserved[1]=focus_time
+    s.sky.reserved[2]=focus_cell;s.sky.reserved[3]=aim_time
+    for j in 0..<3{s.sky.reserved[4+j]=transmute(int)dig_point[j]}
     edges=0
 }
 @(export)
@@ -68,7 +73,7 @@ fresh :: proc "c" (){
     context={}
     reset()
     previous=0;focus_time=0;aim_time=0;near=false;dig_hit=false
-    chips={};beams={}
+    chips={}
 }
 @(export)
 resume :: proc "c" ()->i32 {
@@ -81,7 +86,11 @@ resume :: proc "c" ()->i32 {
     for id in p.order {if id>32{return 0}}
     for i in 0..<2 {for b in s.fleets[i][:] {if b.cell<0 || b.cell>=SIZE{return 0}}}
     bind_area()
-    held=0;previous=0;click_lock=0;edges=0;focus_time=0;near=facing();n_sounds=0
+    held=0;previous=0;click_lock=0;edges=0;near=facing();n_sounds=0
+    focus_id=s.sky.reserved[0];focus_time=clamp(s.sky.reserved[1],0,18)
+    focus_cell=clamp(s.sky.reserved[2],0,SIZE-1);aim_time=clamp(s.sky.reserved[3],0,27)
+    for j in 0..<3 {dig_point[j]=transmute(f32)s.sky.reserved[4+j]}
+    dig_hit=false
     old_pos=p.pos;target=trace(eye(),look(),5.65)
     return 1
 }
@@ -123,4 +132,23 @@ status :: proc "c" (){
     hud[150]=f32(s.charges[0]);hud[151]=f32(s.charges[1]);hud[152]=f32(s.charges[2]);hud[153]=f32(s.strip)
     hud[154]=f32(s.favorites);hud[155]=f32(s.island_total)
     hud[156]=f32(flight_lane());hud[157]=f32(a.lost)
+    // Live anatomy and contact counters. The HUD only needs the number
+    // of held blocks. The rest let a replay audit the full physics loop.
+    carried:=0
+    for i in 0..<s.charges[idx()] {
+        bite:=&s.inputs[idx()][i]
+        if bite.age>=catch_time(bite.kind) {carried+=1}
+    }
+    hud[158]=f32(carried);hud[159]=f32(workers())
+    hud[160]=f32(crown_count());hud[161]=f32(rig.contacts);hud[162]=f32(rig.arrivals)
+    hud[163]=f32(rig.approaches);hud[164]=rig.worst_contact;hud[165]=rig.worst_arrival
+    hud[166]=f32(rig.bends);hud[167]=rig.face.open;hud[168]=rig.face.scale
+    hud[169]=f32(totals[1]);hud[170]=f32(arm_count())
+    if s.charges[idx()]>0{
+        b:=&s.inputs[idx()][0]
+        hud[171]=f32(b.tile);hud[172]=f32(b.kind);hud[173]=f32(b.age);hud[174]=f32(b.life)
+        for j in 0..<3{hud[175+j]=b.origin[j];hud[178+j]=b.dest[j]}
+    }else{for j in 171..<181{hud[j]=0}}
+    for j in 0..<3{hud[181+j]=rig.face.mouth[j]}
+    hud[184]=f32(rig.misses)
 }

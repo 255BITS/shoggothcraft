@@ -1,6 +1,8 @@
-import {readFileSync,writeFileSync} from 'node:fs';
+import {mkdirSync,readFileSync,writeFileSync} from 'node:fs';
 import assert from 'node:assert/strict';
-const {instance:{exports:e}}=await WebAssembly.instantiate(readFileSync('site/game.wasm'),{env:new Proxy({},{get:(o,k)=>Math[k.replace(/f$/,'')]})});
+const output=process.env.SC_OUTPUT||'target/checks';
+mkdirSync(output,{recursive:true});
+const {instance:{exports:e}}=await WebAssembly.instantiate(readFileSync(process.env.SC_WASM||'site/game.wasm'),{env:new Proxy({},{get:(o,k)=>Math[k.replace(/f$/,'')]})});
 assert.equal(e.boot(),1);
 const h=new Float32Array(e.memory.buffer,e.info_ptr(),384);
 const all=process.argv.includes('--all');
@@ -32,7 +34,7 @@ function save(label){
  assert.equal(e.resume(),1);
  e.status();
  assert.deepEqual([...h.slice(0,19)],before);
- writeFileSync('target/checks/'+label+'.sav',bytes)
+ writeFileSync(output+'/'+label+'.sav',bytes)
 }
 e.status();log('start',summary(),loc(),h[155]);assert.equal(h[155],16994)
 const fire=(x,y,z,n=30)=>{aim(x,y+.5,z);step(n,1);step(8)}
@@ -89,5 +91,5 @@ if(all){
  tap(2);assert.equal(h[0],0);
  log('All 90 rounds, both endings and home',h[45]/20);
 }
-writeFileSync('target/checks/inputs.json',JSON.stringify(input));
+writeFileSync(output+'/inputs.json',JSON.stringify(input));
 
