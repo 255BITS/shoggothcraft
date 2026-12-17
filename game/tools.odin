@@ -130,7 +130,7 @@ tool :: proc(){
         at:=base0+u*0.18+f*0.08-v*(0.235+0.04*swing)-u*(0.32*swing)
         blade:=unit(v*(1-0.42*swing)-u*0.37+f*(0.20+1.04*swing))
         wide:=unit(cross(blade,f))
-        w:=cross(blade,wide)
+        w:=cross(wide,blade)
         end:=at+blade*0.43
         box(at,wide*0.034,blade*0.41,w*0.036,0x794536)
         for j in 0..<6{

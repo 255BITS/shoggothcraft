@@ -10,8 +10,15 @@ const prefix=process.argv[3]||'web';
   p.on('pageerror',e=>{errors.push(e.message);console.error(e)});
   p.on('console',m=>{if(m.type()==='error')console.log(m.text().slice(0,500))});
   const shot=name=>p.screenshot({path:'target/checks/'+prefix+'-'+name+'.png',timeout:30000});
-  const loaded=async()=>{await p.waitForFunction(()=>!document.getElementById('play').disabled,null,{timeout:12000})};
+  const loaded=async()=>{await p.waitForFunction(()=>document.getElementById('play').innerText.trim()!=='Reload'&&!document.getElementById('play').disabled,null,{timeout:12000})};
+  let tries=0;
+  if(prefix==='retry'){
+   await p.route('**/game.wasm*',route=>++tries<3?route.fulfill({status:503,body:'unavailable'}):route.continue());
+  }
   await p.goto(url);await loaded();
+  assert.equal(await p.evaluate(()=>getComputedStyle(document.getElementById('front')).position),'absolute');
+  assert.equal(await p.innerText('#play span'),'Play');
+  if(prefix==='retry')assert.equal(tries,3);
   await shot('title');
   console.log('title',url);
   await p.click('#play');

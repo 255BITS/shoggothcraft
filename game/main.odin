@@ -94,7 +94,11 @@ Cosmos :: struct {
     agenda:[4]int,
     caught:bool,
     rock:[1023]Rock,
-    current: [512]int,
+    // Use five words of the 1.0 orbit scratch area. Keep the stored
+    // layout stable for players who are already halfway across a sky.
+    memory: [4]int,
+    flight: int,
+    reserved: [507]int,
     used:[1023]bool,
 }
 State :: struct {
@@ -203,4 +207,3 @@ reset :: proc(){
     hud[0]=f32(s.island_total);hud[1]=f32(n_faces)
     hud[2]=f32(field[cell({0,1,-3})]);hud[3]=f32(visible)
 }
-

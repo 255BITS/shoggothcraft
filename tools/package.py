@@ -16,21 +16,28 @@ for src in sorted(web.iterdir()):
 files["ParticleGAN-MIT.txt"] = Path("docs/ParticleGAN-MIT.txt").read_bytes()
 files["CREDITS.md"] = Path("CREDITS.md").read_bytes()
 
-# Cache bust every changed asset, including matching the host to its WASM.
-files["game.js"] = files["game.js"].replace(b"fetch('game.wasm')", f"fetch('game.wasm?v={game_id}')".encode())
-online = html
-for name, data in files.items():
-    tag = sha256(data).hexdigest()[:12]
-    online = online.replace(f'"{name}"', f'"{name}?v={tag}"')
-files["index.html"] = online.encode()
+# Inline the browser host. Only the WASM download is required after first paint.
+def page(markup, local):
+    markup = markup.replace('<link rel="stylesheet" href="style.css">', '<style>' + files["style.css"].decode() + '</style>')
+    markup = markup.replace('href="icon.svg"', 'href="data:image/svg+xml;base64,' + b64encode(files["icon.svg"]).decode() + '"')
+    if local:
+        markup = markup.replace('<link rel="manifest" href="manifest.webmanifest">', '')
+        markup = markup.replace('<script src="game.js">', '<script>window.SHOGGOTH_WASM="' + b64encode(wasm).decode() + '";</script><script src="game.js">')
+    def inline_script(match):
+        code = files[match[1]].decode()
+        if match[1] == 'game.js':
+            code = code.replace("fetch('game.wasm',", f"fetch('game.wasm?v={game_id}',")
+        if '</script' in code.lower():
+            raise ValueError('Unexpected closing script tag')
+        return '<script>\n' + code + '\n</script>'
+    return re.sub(r'<script src="([a-z]+\.js)"></script>', inline_script, markup)
+
+offline = page(html, True)
+files['index.html'] = page(html, False).encode()
+files = {name: data for name, data in files.items() if not name.endswith(('.js', '.css'))}
 for name, data in files.items():
     (site / name).write_bytes(data)
 (site / ".nojekyll").touch()
-offline = html.replace('<link rel="manifest" href="manifest.webmanifest">', '')
-offline = offline.replace('href="icon.svg"', 'href="data:image/svg+xml;base64,' + b64encode(files["icon.svg"]).decode() + '"')
-offline = offline.replace('<link rel="stylesheet" href="style.css">', '<style>' + files["style.css"].decode() + '</style>')
-offline = offline.replace('<script src="game.js">', '<script>window.SHOGGOTH_WASM="' + b64encode(wasm).decode() + '";</script><script src="game.js">')
-offline = re.sub(r'<script src="([a-z]+\.js)"></script>', lambda m: '<script>\n' + files[m[1]].decode() + '\n</script>', offline)
 offline += '\n<!--\n' + files['ParticleGAN-MIT.txt'].decode() + '\n-->\n'
 single = dist / 'shoggothcraft.html'
 single.write_text(offline)

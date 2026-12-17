@@ -51,13 +51,25 @@ garden_tick :: proc(){
 // 2^round cells, so one seed + all ten orders is exactly 1024.
 sky_choice :: proc()->int {
     a:=&s.sky
-    return group(condition(.Approval,a.layer%4,a.round*251+a.layer*11))
+    high:=0
+    key:=a.round*251+a.layer*11
+    for value,i in a.memory {
+        if value>a.memory[high] {high=i}
+        key+=value*(37+179*i)
+    }
+    return group(condition(.Approval,high,key))
+}
+flight_lane :: proc()->int {
+    a:=&s.sky
+    if !a.active || a.flight<1 || a.flight>4 {return a.lane}
+    return a.flight-1
 }
 launch_order :: proc(){
     a:=&s.sky
     a.active=true;a.taken=0;a.delivered=0;a.timer=0;a.caught=false
     a.want=1<<uint(a.round)
-    a.travel=19 if a.lane==0 else 26
+    a.flight=a.lane+1
+    a.travel=26-7*int(a.lane==0)-3*int(sky_choice()==0)
     a.transit=0
     sound(15,0.6)
 }
@@ -95,16 +107,24 @@ sky_cut :: proc(aim:V,steer:bool)->bool {
 }
 settle :: proc(){
     a:=&s.sky
-    a.agenda[a.lane]+=1
-    extra:=int(a.caught)+int(sky_choice()==a.lane)
-    switch a.lane {
+    lane:=flight_lane()
+    old:=sky_choice()
+    a.agenda[lane]+=1
+    extra:=int(a.caught)+int(old==lane)
+    // Favour recent choices and reinforce a precisely caught delivery.
+    // In the later skies Pip also starts voting for its previous answer.
+    for &v in a.memory {v=v*3/4}
+    a.memory[lane]+=36 if a.caught else 22
+    if a.layer>=6 {a.memory[old]+=14}
+    if a.layer>=8 {a.memory[3]+=12}
+    switch lane {
     case 0: a.rush+=2+extra
     case 1: a.earned+=2+extra
     case 2: a.rescues+=1+extra
     case 3: a.smiles+=1+extra
     }
     if a.round==3 || a.round==7 {
-        if a.caught || a.lane==2 || a.lane==sky_choice() {
+        if a.caught || lane==2 || lane==old {
             a.relics |= 1<<uint(a.layer);note(22,49,a.layer)
         }else if a.round==7 && a.relics&(1<<uint(a.layer))==0 {a.lost+=1}
     }
@@ -175,7 +195,7 @@ orbit_tick :: proc(){
         }
         step:=1+min(2,a.earned/36)
         if p.heat>=6 && dig_hit {step=2+a.layer/3+int(p.streak==3)}
-        span:=13+a.round*2
+        span:=13+a.round*2-3*int(flight_lane()==1)-2*int(sky_choice()==1)
         prior:=a.taken
         a.transit+=step
         cap:=min(a.want,prior+24,max(prior,a.transit*a.want/span))
@@ -189,7 +209,7 @@ orbit_tick :: proc(){
         if a.taken==a.want {a.timer=a.travel}
         return
     }
-    if fire && a.timer-a.travel<28+min(6,a.smiles/4) && !a.caught {
+    if fire && a.timer-a.travel<26+min(5,a.smiles/4)+3*int(flight_lane()==3) && !a.caught {
         a.caught=true;a.links+=1
         sound(6);note(21,26)
     }

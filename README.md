@@ -25,11 +25,11 @@ Hold the mine button on the copper in front of you. Walk forward to collect the 
 | Guard your pack | Hold Shift | Hold right stick down |
 | Pause | Esc or P | Menu or B |
 
-On a touchscreen, drag to look, move with the left stick and use the labeled controls. If the browser blocks mouse capture, use click-drag or the arrows. Open Settings to change the vertical field of view, look speed, motion, audio or resolution. Auto adjusts the resolution to the machine. Native allows up to 4K.
+On a touchscreen, drag to look, move with the left stick and use the labeled controls. If the browser blocks mouse capture, use click-drag or the arrows. Open Settings to change the vertical field of view, look speed, motion, audio or resolution. Auto keeps the interface at display resolution and adjusts the 3D view to the machine. Native allows up to 4K. On a 4K TV, start with Auto. [Bazzite measurements](docs/testing.md#bazzite-and-firefox)
 
 For your first tendril, mine 16 natural blocks, give four gifts and buy the first three upgrades. Select the pick again to drill. Every fourth pulse bites twice as wide. Follow your best shot with the swarm. Hold the drill toward the empty sky to get back to the cove.
 
-The Garden holds 65,536 individual blocks. Land on the surface, fight for a share of the extraction and double the fleet up to 1,024 tips. Nine skies follow. Every order takes twice the previous haul. Pick a course, aim for a particular cluster or tap mine on a returning haul to catch it. At the very end, one seed remains.
+The Garden holds 65,536 individual blocks. Land on the surface, fight for a share of the extraction and double the fleet up to 1,024 tips. Nine skies follow. Every order takes twice the previous haul. Pick Rush for faster launches, Pull for faster cuts, Rescue for keepsakes or Smile for a longer catch window. Match Pip’s prediction for a bonus. Aim at a cluster, then tap mine on the returning haul to catch it. Pip remembers your choices. Eventually the masks start voting for one another. At the very end, one seed remains.
 
 | First gift | The Garden |
 | --- | --- |

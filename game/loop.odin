@@ -75,7 +75,7 @@ resume :: proc "c" ()->i32 {
     context={}
     p=&s.p
     if s.magic!=GAME_ID || s.mass<1 || s.mass!=1+s.fed+s.favorites || s.tech<0 || s.tech>10 || s.rank<0 || s.rank>3 ||
-       idx()<0 || idx()>2 || s.sky.layer<0 || s.sky.layer>=9 || s.sky.round<0 || s.sky.round>10 || p.sel<0 || p.sel>32 ||
+       idx()<0 || idx()>2 || s.sky.layer<0 || s.sky.layer>=9 || s.sky.round<0 || s.sky.round>10 || s.sky.lane<0 || s.sky.lane>3 || p.sel<0 || p.sel>32 ||
        p.kinds<0 || p.kinds>32 || s.loose<0 || s.loose>len(s.drops) {return 0}
     for c in s.charges {if c<0 || c>MAX_FOOD{return 0}}
     for id in p.order {if id>32{return 0}}
@@ -122,5 +122,5 @@ status :: proc "c" (){
     hud[148]=f32(s.planet_cut-s.planet_drill);hud[149]=f32(p.swing)
     hud[150]=f32(s.charges[0]);hud[151]=f32(s.charges[1]);hud[152]=f32(s.charges[2]);hud[153]=f32(s.strip)
     hud[154]=f32(s.favorites);hud[155]=f32(s.island_total)
+    hud[156]=f32(flight_lane());hud[157]=f32(a.lost)
 }
-

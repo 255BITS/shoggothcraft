@@ -7,7 +7,8 @@ let mode=mobile?'touch':'keys';
 const prefs={sound:true,volume:.54,music:true,fov:59,sens:1,invert:false,quality:0,tips:true,motion:matchMedia('(prefers-reduced-motion: reduce)').matches?.3:1};
 try{Object.assign(prefs,JSON.parse(localStorage.getItem(prefKey)||'{}'))}catch{}
 let keys=new Set(),buttons=0,pressed=0,nextSlot=-1,mx=0,my=0,touchX=0,touchY=0,gamepadX=0,gamepadY=0,gamepadBits=0,prevPad=0,padFocus=null,activePanel='',returnTo='',showPointer=false,drag=null,joyId=null,virtual=new Map(),resumeWait=false;
-let autoCap=2.32e6,slow=0,fast=0,raf=0,warningTimer=0;
+let autoCap=!mobile&&innerWidth>=2560?8.3e6:2.32e6,raf=0,warningTimer=0;
+let windowTime=0,windowFrames=0,misses=0,steady=0;
 const clamp=(v,l,h)=>Math.max(l,Math.min(h,v));
 const isPhone=()=>mode==='touch';
 function notify(msg,ms=4000){$('problem').textContent=msg;$('problem').hidden=false;clearTimeout(warningTimer);if(ms)warningTimer=setTimeout(()=>$('problem').hidden=true,ms)}
@@ -108,7 +109,7 @@ function go(){
  $('front').hidden=true;$('overlay').hidden=true;$('hud').hidden=false;
  document.body.classList.toggle('touch',isPhone());activePanel='';returnTo='';
  padFocus?.classList.remove('focused');padFocus=null;playing=true;sim=0;resetInputs();resumeWait=prevPad!==0;
- frameTime=performance.now();e.status();gameplayUI();
+ frameTime=performance.now();windowTime=windowFrames=misses=steady=0;e.status();gameplayUI();
  lock();
 }
 function newRun(){
@@ -162,7 +163,7 @@ function menu(name,back=''){
    if(mode==='pad')pairs.push(['Right stick click','Protect your pack']);
    block(pairs.map(([a,b])=>'<span>'+a+'</span><div>'+b+'</div>').join(''),'controls');
    block('<p>Feed four gifts one at a time. Each doubling pays growth credits. Mine 16 natural blocks and buy the first tendril. Hold <b>'+alt+'</b> on rock with your pick to drill. With a block selected it builds. Look straight up while drilling to recall.</p>');
-   block('<p>In the Garden, hold <b>'+fire+'</b> to drill. Use <b>'+prev+'</b> to double your tendrils, <b>'+next+'</b> to land or recall, and <b>'+alt+'</b> to return home. In orbit, use the same controls to steer, choose a course and catch returning blocks.</p>');
+   block('<p>In the Garden, hold <b>'+fire+'</b> to drill. Use <b>'+prev+'</b> to double your tendrils, <b>'+next+'</b> to land or recall, and <b>'+alt+'</b> to return home. In orbit, choose a route before launch. Tap to catch the returning blocks. Matching Pip’s prediction adds a bonus.</p>');
    button('Got it',closeMenu,'gold');
  }else if(name==='options'){
    const slider=(which,label,lo,hi,delta,suffix,scale=1)=>{
@@ -378,21 +379,33 @@ function draw(title,time){
  e.draw(0,canvas.width/canvas.height,Math.tan(prefs.fov*Math.PI/360),sim*60,time,prefs.motion,title?1:0);
  render()
 }
+// Count missed frames in a short interval. Alternating 16 and 33 ms
+// frames need a little more room even though half of them are on time.
+function adapt(dt){
+ if(prefs.quality||dt<=0)return;
+ windowTime+=dt;windowFrames++;if(dt>.024)misses++;
+ if(windowTime<.78)return;
+ const fps=windowFrames/windowTime;
+ const limit=Math.min(8.3e6,innerWidth*innerHeight*Math.max(1,devicePixelRatio||1)**2);
+ const budget=Math.min(autoCap,limit);
+ if(fps<52 && (misses>=3||fps<35)){
+   const factor=fps<45?.67:.82;
+   autoCap=Math.min(limit,Math.max(360000,budget*factor));
+   steady=0;resize()
+ }else if(fps>57&&misses<=1){
+   if(++steady>=8 && budget<limit){
+     autoCap=Math.min(limit,budget*1.13);steady=0;resize()
+   }
+ }else steady=0;
+ windowTime=windowFrames=misses=0;
+}
 function loop(now){
  if(document.hidden){frameTime=0;raf=requestAnimationFrame(loop);return}
  pollPad();
  const dt=frameTime?clamp((now-frameTime)/1000,0,.2):0;
  frameTime=now;
  if(playing){
-   if(!prefs.quality){
-     if(dt>.025){slow++;fast=0}else if(dt<.018){fast++;slow=Math.max(0,slow-1)}
-     if(slow>=12){
-       autoCap=Math.max(355000,Math.min(autoCap,canvas.width*canvas.height)*.76);
-       slow=0;resize()
-     }else if(fast>=240){
-       autoCap=Math.min(8.3e6,autoCap*1.14);fast=0;resize()
-     }
-   }
+   adapt(dt);
    simulate(dt);
    draw(false,now/1000);
  }else if(!started&&!activePanel&&now-posterTime>=1000/(now<30000?30:12)){
@@ -401,15 +414,26 @@ function loop(now){
  }
  raf=requestAnimationFrame(loop)
 }
+async function fetchGame(){
+ // The host, shaders, styles and controls are already here. A transient
+ // CDN failure should not strand a player at the Play button.
+ for(let attempt=0;attempt<3;attempt++){
+   try{
+     const res=await fetch('game.wasm',{cache:attempt?'reload':'default'});
+     if(res.ok)return await res.arrayBuffer();
+     if(res.status<500&&res.status!==429)break
+   }catch{}
+   if(attempt<2)await new Promise(resolve=>setTimeout(resolve,350*(attempt+1)));
+ }
+ throw Error('Game file unavailable. Check your connection or open the offline edition.')
+}
 async function bootGame(){
  try{
    let bytes;
    if(window.SHOGGOTH_WASM){
      bytes=Uint8Array.from(atob(window.SHOGGOTH_WASM),c=>c.charCodeAt(0));delete window.SHOGGOTH_WASM;
    }else{
-     const res=await fetch('game.wasm');
-     if(!res.ok)throw Error('Game file unavailable. Reload to try again.');
-     bytes=await res.arrayBuffer()
+     bytes=await fetchGame()
    }
    const {instance}=await WebAssembly.instantiate(bytes,{env:{sinf:Math.sin,cosf:Math.cos}});
    e=instance.exports;
@@ -423,7 +447,8 @@ async function bootGame(){
    raf=requestAnimationFrame(loop)
  }catch(err){
    console.error(err);notify('Could not open Shoggothcraft. '+err.message,0);
-   $('play').querySelector('span').textContent='Unavailable'
+   $('play').querySelector('span').textContent='Reload';
+   $('play').disabled=false;$('play').onclick=()=>location.reload()
  }
 }
 canvas.addEventListener('webglcontextlost',ev=>{

@@ -4,19 +4,19 @@ const WIDTH=[0,0,0,1,2,4,6,9,13,18,25];
 const SKIES=['The copper belt','Honeycomb moon','Little blue','The ringmaker','Sunday system','Binary nursery','Pinwheel','The deep field','Everything'];
 const GREET=['Look! The same hands. A much bigger rock.','I found a moon with a soft middle.','That little blue one has weather.','I kept the ring. It fits around a tooth.','You can fit a whole planet in one trip now.','Both suns agreed to tick the same box.','Ten thousand little lights. All thumbs up.','I asked every galaxy. Nobody said no twice.','I left the first block for you.'];
 const RELICS=['a fossil','a queen bee','the last whale','a wedding ring','a radio song','a twin sunrise','a lost dog','a library','the word NO'];
-const LANES=['Rush','Trade','Rescue','Smile'];
+const LANES=['Rush','Pull','Rescue','Smile'];
 const UNITS=['blocks','belts','moons','worlds','giants','systems','clusters','galaxies','skies'];
 const key=b=>'<b>'+b+'</b>';
 const labels=()=>mode==='pad'?['RT','LT','LB','RB','A','Y','B']:mode==='touch'?['Mine','Use','‹','›','↑','Bag','Ⅱ']:['Left click','Right click','Q','R','Space','E','Esc'];
 function html(el,content){
  if(el._last!==content){el.innerHTML=content;el._last=content}
 }
-let barCache='',barUntil=0,lastNear=false;
+let barCache='',barUntil=0;
 function gameplayUI(){
  const [fire,alt,prev,next,jump,bag,esc]=labels();
  const [zone,mass,money,tech,gifts,hand,tips,sel,n,wish,want,near,offer,can,cut,eaten,player,rank,surface,end]=h;
  let main='',sub='',toast='',mini='',tag='';
- const last=tech===10,afford=money>=2**tech;
+ const last=tech===10;
  const touch=mode==='touch';
  const hold='Hold '+key(fire);
  const press='Hold '+key(alt);
@@ -96,8 +96,15 @@ function gameplayUI(){
      const catchable=h[136] && h[34]===h[35]&&!h[135];
      main=SKIES[i]+' &nbsp; 2<sup>'+(i*10+j)+'</sup> &nbsp; '+(j===10?'1,024':number(2**j))+' '+UNITS[i];
      if(catchable)sub=key(fire)+'Catch this haul';
-     else if(h[142]>0||h[46]<130||h[20]===0)sub=key(prev+' / '+next)+LANES[h[32]]+' &nbsp; '+key(fire)+'Launch · hold to drill &nbsp; '+key(alt)+'Home';
-     if((j===3||j===7)&&!h[24])mini='Catch it or choose '+key('Rescue')+'to save '+RELICS[i];
+     else if(h[142]>0||h[46]<130||h[20]===0){
+       const lane=LANES[h[32]]+(h[32]===h[134]?' +1':'');
+       sub=key(prev+' / '+next)+(h[136]?'Next · ':'')+lane+' &nbsp; '+key(fire)+(h[136]?'Drill':'Launch')+' &nbsp; '+key(alt)+'Home';
+     }
+     if(h[142]>0 && j<10)mini='Pip predicts '+key(LANES[h[134]])+' · '+['Faster launch','Stronger pull','Keep a relic','Longer catch'][h[32]];
+     if((j===3||j===7)&&!h[24]){
+       const saved=h[136] && (h[156]===2 || h[134]===h[156] || h[135]);
+       mini=saved?'Saving '+RELICS[i]+'.':(h[136]?key('Catch')+'this haul':'Pick '+key('Rescue'))+' to save '+RELICS[i];
+     }
    }
  }
  if(!prefs.tips && !zone&&!near){main='';sub='';tag=''}
@@ -124,5 +131,4 @@ function gameplayUI(){
    $('touchPrev').textContent=zone===1?'Grow':'‹';
    $('touchNext').textContent=zone===1?(surface?'Back':'Land'):'›';
  }
- lastNear=!!near;
 }

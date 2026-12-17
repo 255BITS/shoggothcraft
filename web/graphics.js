@@ -32,7 +32,7 @@ const skyV=glHeader+`
 out vec2 screen;
 void main(){
   screen=vec2(float((gl_VertexID<<1)&2),float(gl_VertexID&2))*2.-1.;
-  gl_Position=vec4(screen,.9999,1.);
+  gl_Position=vec4(screen,1.,1.);
 }`;
 const skyF=glHeader+`
 in vec2 screen; out vec4 outCol;
@@ -95,8 +95,9 @@ layout(location=0) in vec4 cell;
 void main(){
   int key=int(cell.w),axis=key/64%8;
   mat=float(key & 63);
-  vec2 coords[6]=vec2[6](vec2(0,0),vec2(1,0),vec2(0,1),vec2(1,0),vec2(1,1),vec2(0,1));
-  uv=coords[gl_VertexID];
+  // Each outward-facing quad keeps its original UV and AO diagonal.
+  uv=vec2(gl_VertexID%2,gl_VertexID/2);
+  if(axis==0||axis==2||axis==5)uv=uv.yx;
   int k=int(uv.x+2.*uv.y);
   occ=float((key>>(9+2*k))&3);
   float sg=(axis%2==0)?1.:-1.;
@@ -210,7 +211,9 @@ void main(){float x=max(0.,1.-length(coord));outCol=vec4(col.rgb*(x*x*x*col.a),1
 function mesh(kind){
  const pts=[],indices=[];
  const vertex=(x,y,z,nx,ny,nz,u=0,v=0)=>pts.push(x,y,z,nx,ny,nz,u,v);
- function cell(a,b,c,d){indices.push(a,b,c,b,d,c)}
+ function cell(a,b,c,d,flip=true){
+  if(flip)indices.push(a,c,b,b,c,d);else indices.push(a,b,c,b,d,c)
+ }
  if(kind===0){
   for(let f=0;f<6;f++){
    const axis=f>>1, normal=[0,0,0],s=f%2?-1:1;normal[axis]=s;
@@ -220,7 +223,7 @@ function mesh(kind){
     const p=axis===0?[s,y,x]:axis===1?[x,s,y]:[x,y,s];
     vertex(...p,...normal,u,v);
    }
-   cell(a,a+1,a+2,a+3);
+   cell(a,a+1,a+2,a+3,f===0||f===2||f===5);
   }
  }else{
   const sphere=kind!==2;
@@ -281,7 +284,6 @@ function graphics(canvas,e,tiles){
      gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(e.memory.buffer,offset,n*width),gl.DYNAMIC_DRAW);
     }
     if(shape)gl.drawElementsInstanced(gl.TRIANGLES,size,gl.UNSIGNED_SHORT,0,n);
-    else if(width===4)gl.drawArraysInstanced(gl.TRIANGLES,0,6,n);
     else gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,4,n);
    }
  }
@@ -293,13 +295,14 @@ function graphics(canvas,e,tiles){
  return ()=>{
   gl.viewport(0,0,canvas.width,canvas.height);
   gl.depthMask(true);gl.disable(gl.BLEND);gl.clear(gl.DEPTH_BUFFER_BIT);
-  gl.disable(gl.DEPTH_TEST);gl.bindVertexArray(null);
-  sky();gl.drawArrays(gl.TRIANGLES,0,3);
-  gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LESS);
+  gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LESS);gl.enable(gl.CULL_FACE);
   const tick=e.surface_version();
   terrain();ground(e.face_count(),tick!==ver);ver=tick;
-  models();for(let k=0;k<3;k++)set[k](counts[k]);
-  distant(counts[4]);
+  models();set[0](counts[0]);set[1](counts[1]);distant(counts[4]);
+  gl.disable(gl.CULL_FACE);set[2](counts[2]);
+  // Shade the sky only on pixels still uncovered by the solid world.
+  gl.depthFunc(gl.LEQUAL);gl.bindVertexArray(null);
+  sky();gl.drawArrays(gl.TRIANGLES,0,3);gl.depthFunc(gl.LESS);
   gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE);gl.depthMask(false);
   glow();stars(counts[3]);
  };
