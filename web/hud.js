@@ -58,7 +58,8 @@ function gameplayUI(){
    }else if(hand===0) {
       main=hold+'to mine copper';sub=mode==='keys'?'WASD to walk &nbsp;·&nbsp; Mouse to look':mode==='pad'?'Left stick to walk &nbsp;·&nbsp; Right stick to look':'Move with the stick &nbsp;·&nbsp; Drag to look';
    }else if(h[47]===0&&n===0)main='Walk up to the loose block to collect it.';
-   else if(gifts===0&&n>0&&hand<7)main='Turn right. Walk up to the smile to feed Pip.';
+   else if(gifts===0&&n>0)main='Turn right. Walk up to the smile to feed Pip.';
+   else if(gifts<4&&hand>0&&tech<=2&&!n)main=hold+'for another gift';
    else if(tech<3 && gifts>=4 && hand<16)main='Mine by hand &nbsp; '+key(hand+' / 16')+'for your first tendril';
    else if(tech<3 && can)main='Return to the smile &nbsp; · &nbsp; '+UPGRADES[tech]+' ready';
    else if(tech>=3&&h[122]===0&&sel===0)main=press+'on rock to try your drill';
@@ -106,7 +107,7 @@ function gameplayUI(){
  $('reticle').hidden=!!near||!!end&&zone===1||zone===2&&i===8&&j===10;
  $('reticle').style.setProperty('--dot',h[121]?'#62ffde':'#fff7eb');
  $('arc').style.setProperty('--progress',h[22]*100+'%');
- $('bar').hidden=zone!==0||(!near && h[20]!==0 && h[45]>barUntil);
+ $('bar').hidden=zone!==0||(!near && h[45]>barUntil && (h[20]!==0||n===0||!sel));
  if(!zone){
   let list=[0,...Array.from(h.slice(50,50+n))];
   let k=list.indexOf(sel);if(k>8)list=[0,...list.slice(Math.max(1,k-7))];

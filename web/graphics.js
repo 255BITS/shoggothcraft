@@ -223,13 +223,14 @@ function mesh(kind){
    cell(a,a+1,a+2,a+3);
   }
  }else{
-  const lon=kind===1?20:7,lat=kind===1?12:1;
+  const sphere=kind!==2;
+  const lon=kind===1?20:sphere?9:7,lat=kind===1?12:sphere?6:1;
   for(let j=0;j<=lat;j++){
-   const p=(j/lat-.5)*Math.PI, r=kind===1?Math.cos(p):1,y=kind===1?Math.sin(p):2*j-1;
+   const p=(j/lat-.5)*Math.PI, r=sphere?Math.cos(p):1,y=sphere?Math.sin(p):2*j-1;
    for(let i=0;i<=lon;i++){
     const a=i/lon*Math.PI*2,x=Math.cos(a)*r,z=Math.sin(a)*r;
     if(i&&j){let ix=j*(lon+1)+i;cell(ix-lon-2,ix-lon-1,ix-1,ix)}
-    vertex(x,y,z,x,kind===1?y:0,z);
+    vertex(x,y,z,x,sphere?y:0,z);
    }
   }
  }
@@ -287,6 +288,7 @@ function graphics(canvas,e,tiles){
  const ground=batch(null,4,e.terrain());
  const set=[0,1,2].map(k=>batch(mesh(k),16,e.inst(k)));
  const stars=batch(null,8,e.inst(3));
+ const distant=batch(mesh(5),16,e.inst(5));
  let ver=-1;
  return ()=>{
   gl.viewport(0,0,canvas.width,canvas.height);
@@ -297,6 +299,7 @@ function graphics(canvas,e,tiles){
   const tick=e.surface_version();
   terrain();ground(e.face_count(),tick!==ver);ver=tick;
   models();for(let k=0;k<3;k++)set[k](counts[k]);
+  distant(counts[4]);
   gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE);gl.depthMask(false);
   glow();stars(counts[3]);
  };

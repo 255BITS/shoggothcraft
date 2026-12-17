@@ -1,6 +1,6 @@
 # Shoggothcraft
 
-**[Play in your browser](https://255bits.github.io/shoggothcraft/)** · [Downloads](https://github.com/255BITS/shoggothcraft/releases) · [The original Singularity Works mod](https://github.com/255BITS/singularity-works)
+**[Play in your browser](https://255bits.github.io/shoggothcraft/)** · [Download one offline HTML file](https://github.com/255BITS/shoggothcraft/releases/latest/download/shoggothcraft.html) · [Downloads](https://github.com/255BITS/shoggothcraft/releases) · [The original Singularity Works mod](https://github.com/255BITS/singularity-works)
 
 Pip wants two blocks of copper. You have a pickaxe. Surely nothing bad can happen if you keep doubling production.
 
@@ -11,6 +11,8 @@ A first-person voxel game by **255BITS**. The simulation, collision, world gener
 ## Start digging
 
 Hold the mine button on the copper in front of you. Walk forward to collect the loose blocks, then approach the smile on your right and face it. Use the other button to offer a block. Watch the cube arrive. Each favorite adds an extra kilogram and each doubling earns the difference in growth credits. Use the mine button at the smile to buy the upgrade shown.
+
+![The first copper seam, rendered in 4K and reduced for this page](docs/copper.jpg)
 
 | Action | Mouse and keyboard | Standard gamepad |
 | --- | --- | --- |
@@ -28,6 +30,16 @@ On a touchscreen, drag to look, move with the left stick and use the labeled con
 For your first tendril, mine 16 natural blocks, give four gifts and buy the first three upgrades. Select the pick again to drill. Every fourth pulse bites twice as wide. Follow your best shot with the swarm. Hold the drill toward the empty sky to get back to the cove.
 
 The Garden holds 65,536 individual blocks. Land on the surface, fight for a share of the extraction and double the fleet up to 1,024 tips. Nine skies follow. Every order takes twice the previous haul. Pick a course, aim for a particular cluster or tap mine on a returning haul to catch it. At the very end, one seed remains.
+
+| First gift | The Garden |
+| --- | --- |
+| ![Pip taking copper from the player](docs/gift.jpg) | ![The first drill striking the Garden](docs/garden.jpg) |
+
+<details>
+<summary>See what 1,024 tendrils do to a planet</summary>
+
+![The Garden after just over half its blocks are gone](docs/swarm.jpg)
+</details>
 
 ## Local play and saves
 
@@ -51,6 +63,8 @@ The campaign test sends movement, aim and button inputs through the production W
 ```sh
 TEST_BROWSER=/path/to/chromium node qa/browser.cjs http://127.0.0.1:8146/
 ```
+
+[Verification notes](docs/testing.md) include the full browser campaign, simulated controller and touch inputs, save recovery and 4K checks.
 
 ## Inside the smile
 

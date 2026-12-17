@@ -9,5 +9,5 @@ elif ! command -v odin >/dev/null && [[ -x "$HOME/.cache/shoggothcraft/odin/odin
     export PATH="$ODIN_ROOT:$PATH"
 fi
 export PATH="$PWD/target/bin:$PATH"
-odin build game -target:freestanding_wasm32 -no-entry-point -o:speed -out:site/game.wasm
+odin build game -target:freestanding_wasm32 -no-entry-point -source-code-locations:filename -o:speed -out:site/game.wasm
 python3 tools/package.py

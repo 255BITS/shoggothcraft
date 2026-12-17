@@ -5,9 +5,10 @@ package shoggothcraft
 Model :: [16]f32
 boxes: [12288]Model
 rounds: [4900]Model
+small_rounds: [4900]Model
 tubes: [10000]Model
 flares: [3072][8]f32
-nb,nr,nt,nf:int
+nb,nr,nt,nf,ns:int
 view,front,rightward,upward: V
 time,partial,ratio,lens,motion: f32
 poster:bool
@@ -24,6 +25,7 @@ inst :: proc "c" (which:i32)->rawptr{
     case 1:return &rounds
     case 2:return &tubes
     case 3:return &flares
+    case 5:return &small_rounds
     }
     return &art_count
 }
@@ -46,6 +48,16 @@ cube :: proc(pos:V,r:f32,tile:int,spin:f32=0) {
     box(pos,u,Y*(r*a)+w*b,w*a-Y*(r*b),0xffffff,f32(tile))
 }
 round :: proc(pos,u,v,w:V,c:u32,m:f32=0) {
+    // Spend triangles on the mask and nearer eyes. Small distant buds
+    // share a lighter sphere mesh, with the same pupil shader and pose.
+    extent:=max(len2(u),len2(v),len2(w))
+    depth:=dot(front,pos-view)
+    if depth<0 && depth*depth>extent {return}
+    if extent<0.00030*depth*depth && ns<len(small_rounds) {
+        small_rounds[ns]=shape(pos,u,v,w,c,m)
+        ns+=1
+        return
+    }
     if nr>=len(rounds) {return}
     rounds[nr]=shape(pos,u,v,w,c,m)
     nr+=1
@@ -204,12 +216,23 @@ draw_scene :: proc(){
 @(export)
 draw :: proc "c" (dt,aspect,fov,alpha,ui_time,strength:f32,title:i32) {
     context={}
-    nb=0;nr=0;nt=0;nf=0
+    nb=0;nr=0;nt=0;nf=0;ns=0
     poster=title!=0;motion=strength
     ratio=aspect;partial=(f32(s.frame%3)+alpha)/3
     time=(f32(s.clock)+partial)/20
     view=lerp(old_pos,p.pos,alpha)+Y*1.59
     front=look();lens=fov
+    if sky() && s.sky.layer==8 && s.sky.round==10 && s.sky.outcome!=0 {
+        // The last choice is a short vignette, centred from the deck.
+        // Blend out of the player's view without moving their character.
+        seed:=V{8,0.5,5}
+        t:=ease(f32(s.sky.timer)/38)
+        target0:=seed+Y*(3.05 if s.sky.outcome==1 else 1.21)
+        deck_cam:=BRIDGE+Y*1.59+V{-0.87,0.58,-2.45}*motion
+        view=lerp(view,deck_cam,t)
+        front=unit(lerp(front,unit(target0-view),t))
+        lens+=(0.53*max(1,0.84/ratio)-lens)*t
+    }
     if poster {
         time=ui_time
         view=V{3.28,2.12,1.69}+V{0.21*cos(time*0.19),0.11*sin(time*0.23),0}*motion
@@ -227,5 +250,5 @@ draw :: proc "c" (dt,aspect,fov,alpha,ui_time,strength:f32,title:i32) {
     camera={view.x,view.y,view.z,lens,front.x,front.y,front.z,time,
             rightward.x,rightward.y,rightward.z,ratio,upward.x,upward.y,upward.z,f32(idx()),
             f32(s.sky.layer),f32(s.season)/110,f32(s.weather),f32(growth),0,0,0,0}
-    art_count={i32(nb),i32(nr),i32(nt),i32(nf),0}
+    art_count={i32(nb),i32(nr),i32(nt),i32(nf),i32(ns)}
 }

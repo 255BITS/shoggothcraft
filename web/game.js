@@ -1,13 +1,13 @@
 const canvas=$('game'),sound=new AudioGarden();
 const tiles=makeTiles(),icons=inventoryIcons(tiles);
-let e,h,render,playing=false,ready=false,started=false,frameTime=0,sim=0,tickTime=0,saved=null,lastSave=0;
+let e,h,render,playing=false,ready=false,started=false,frameTime=0,sim=0,saved=null,lastSave=0;
 const prefKey='shoggothcraft.options',saveKey='shoggothcraft.slot.';
 const mobile=matchMedia('(pointer:coarse)').matches||navigator.maxTouchPoints>1;
 let mode=mobile?'touch':'keys';
 const prefs={sound:true,volume:.54,music:true,fov:59,sens:1,invert:false,quality:0,tips:true,motion:matchMedia('(prefers-reduced-motion: reduce)').matches?.3:1};
 try{Object.assign(prefs,JSON.parse(localStorage.getItem(prefKey)||'{}'))}catch{}
-let keys=new Set(),buttons=0,pressed=0,nextSlot=-1,mx=0,my=0,touchX=0,touchY=0,gamepadX=0,gamepadY=0,gamepadBits=0,prevPad=0,padFocus=null,activePanel='',returnTo='',lastTime=0,showPointer=false,drag=null,joyId=null,virtual=new Map(),resumeWait=false;
-let autoCap=2.32e6,slow=0,fast=0,raf=0,warningTimer=0,keepHistory=true;
+let keys=new Set(),buttons=0,pressed=0,nextSlot=-1,mx=0,my=0,touchX=0,touchY=0,gamepadX=0,gamepadY=0,gamepadBits=0,prevPad=0,padFocus=null,activePanel='',returnTo='',showPointer=false,drag=null,joyId=null,virtual=new Map(),resumeWait=false;
+let autoCap=2.32e6,slow=0,fast=0,raf=0,warningTimer=0;
 const clamp=(v,l,h)=>Math.max(l,Math.min(h,v));
 const isPhone=()=>mode==='touch';
 function notify(msg,ms=4000){$('problem').textContent=msg;$('problem').hidden=false;clearTimeout(warningTimer);if(ms)warningTimer=setTimeout(()=>$('problem').hidden=true,ms)}
@@ -107,8 +107,8 @@ function go(){
  }
  $('front').hidden=true;$('overlay').hidden=true;$('hud').hidden=false;
  document.body.classList.toggle('touch',isPhone());activePanel='';returnTo='';
- padFocus=null;playing=true;sim=0;resetInputs();resumeWait=prevPad!==0;
- frameTime=performance.now();lastTime=0;e.status();gameplayUI();
+ padFocus?.classList.remove('focused');padFocus=null;playing=true;sim=0;resetInputs();resumeWait=prevPad!==0;
+ frameTime=performance.now();e.status();gameplayUI();
  lock();
 }
 function newRun(){
@@ -306,7 +306,7 @@ $('stick').onpointerdown=ev=>{
 };
 $('stick').onpointermove=joystick;
 function navigate(advance){
- const items=Array.from(document.querySelectorAll(activePanel?'#panel button,#panel input':'#intro button,nav button,#credits')).filter(b=>!b.disabled);
+ const items=(activePanel?[...document.querySelectorAll('#panel button,#panel input')]:['play','guide','options','credits','sound','screen'].map($)).filter(b=>!b.disabled);
  if(items.length===0)return;
  let index=items.indexOf(padFocus);
  if(index<0)index=0;else index=(index+advance+items.length)%items.length;
@@ -395,7 +395,7 @@ function loop(now){
    }
    simulate(dt);
    draw(false,now/1000);
- }else if(!started&&!activePanel&&now-posterTime>=1000/30){
+ }else if(!started&&!activePanel&&now-posterTime>=1000/(now<30000?30:12)){
    draw(true,now/1000);
    posterTime=now;
  }

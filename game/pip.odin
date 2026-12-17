@@ -61,7 +61,12 @@ pip :: proc(){
     if poster{body=MOUTH+Y*0.82;size=1.66}
     size*=1+breath+0.079*joy
     if sky() && s.sky.outcome==1 && !poster{size*=1-0.87*ease(f32(s.sky.timer)/96)}
-    if sky() && s.sky.outcome==2 && !poster{size*=1+1.25*ease(f32(s.sky.timer)/96)}
+    if sky() && s.sky.outcome==2 && !poster{
+        arrive:=ease(f32(s.sky.timer)/81)
+        body=lerp(body,V{8,0.27,4.8},arrive)
+        size+=(5.93+0.19*sin(2.3*t)-size)*arrive
+        joy=max(joy,0.58*arrive)
+    }
     if dot(front,body-view)< -size*3.95{return}
     w:=unit(view-body)
     u0:=unit(cross(Y,w));v0:=cross(w,u0)
@@ -158,4 +163,3 @@ pip :: proc(){
     round(mask,u*mr,mv*mr,mw*mr*0.316,GOLD,-3)
     glow(mask+mw*mr*0.34,1.64*mr,0xff9539,0.12)
 }
-

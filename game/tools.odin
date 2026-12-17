@@ -33,12 +33,24 @@ cutters :: proc(){
             lit=q.gold>0 || q.cell>0 && q.age>=q.duration-4
             if len2(at)<0.0001 {at=body}
         }
+        if sky() && s.sky.outcome!=0 {
+            final:=ease(f32(s.sky.timer)/86)
+            if s.sky.outcome==1 {
+                g:=gan(.Bloom,177,i)
+                leaf:=V{8,5.7,4.1}+V{g.x*4.1,g.y*3.74,2.6*sin(f32(i)+time*0.2)}
+                at=lerp(at,leaf,final)
+                if i%3==0 {glow(at,0.52,MINT,final*0.55)}
+            }else{
+                halo:=formation(i,n)*0.39+V{8,1.6,3.2}
+                at=lerp(at,halo,final);lit=true
+            }
+        }
         if last {at=lerp(at,formation(i,n),fold)}
         tip_pos[i]=at
         parent:=body
         if !island() && i>=16{parent=tip_pos[i%16]}
         if i>=128{parent=tip_pos[i%128]}
-        if !last || fold<0.94 {
+        if (!last || fold<0.94) && (!sky() || s.sky.outcome==0 || s.sky.timer<48) {
             if dot(parent-view,front)>0 || dot(at-view,front)>0{
                 g:=gan(.Tendril,123,i)
                 diff:=at-parent
@@ -63,6 +75,10 @@ cutters :: proc(){
         }
         radius:f32=0.183 if island() else (0.67 if i<128 else 0.36)
         if sky(){radius*=0.59}
+        if sky() && s.sky.outcome==1 {
+            radius*=1-0.98*ease(f32(s.sky.timer)/93)
+            if radius<0.021{continue}
+        }
         bud(at,radius,i,lit || last,i<64 && !last)
     }
     for b in beams {
@@ -77,10 +93,24 @@ cutters :: proc(){
             tube(b.anchor,b.point,0.014 if island() else 0.029,c,-1)
         }
     }
+    if sky() && s.sky.outcome==2 && s.sky.timer<65 {
+        t:=ease(f32(s.sky.timer)/65)
+        end:=body+unit(view-body)*size
+        bite:=lerp(V{8,0.5,5},end,t)+Y*(2.4*sin(PI*t))
+        cube(bite,0.5*(1-ease((t-0.7)*3.34)),19,t*4.4)
+        glow(bite,2.3,GOLD,1-t)
+    }
     if sky() && s.sky.round==10 && s.sky.layer==8 && s.sky.outcome==1 {
         growth0:=ease(f32(s.sky.timer)/90)
         cube(V{8,0.8,6},0.55+growth0*1.12,6)
         tube({8,0.8,6},{8,0.81+growth0*6,6},0.35*growth0,0x66c579)
+        for i in 0..<9 {
+            if (s.sky.relics&(1<<uint(i)))==0 {continue}
+            a:=f32(i)*2.4
+            at:=V{8,0.8,6}+V{cos(a)*2.43,4.6+sin(a)*1.14,sin(a)*2.33}*growth0
+            cube(at,growth0*0.34,11+i%5,time*0.6+f32(i))
+            glow(at,1.73,GOLD,0.44*growth0)
+        }
         for i in 0..<7 {
             a:=f32(i)*2.4
             cube(V{8,0.8,6}+V{cos(a)*1.3,6+sin(a)*1.14,sin(a)*1.3}*growth0,growth0*1.03,8)

@@ -137,10 +137,13 @@ orbit_tick :: proc(){
             if fire {
                 a.outcome=a.choice+1;a.endings|=1<<uint(a.choice)
                 a.timer=0;sound(13);s.rapture=32
+                if a.outcome==2 {change(cell({8,0,5}),0)}
             }
         }else{
             a.timer+=1
-            if fire && a.timer>=100 {a.choice=2-a.outcome;a.outcome=0;a.timer=0;sound(8)}
+            if a.timer==43 {sound(5 if a.outcome==2 else 8)}
+            if a.timer==89 {sound(12 if a.outcome==2 else 7)}
+            if fire && a.timer>=100 {a.choice=2-a.outcome;a.outcome=0;a.timer=0;change(cell({8,0,5}),19|LOCKED);sound(8)}
         }
         return
     }
