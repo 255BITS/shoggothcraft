@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#19132f">
+<meta name="description" content="Mine a little copper. Feed a smiling shoggoth. Watch the numbers double. A first-person voxel game by 255BITS, written in Odin for the browser.">
+<title>Shoggothcraft · 255BITS</title>
+<link rel="icon" type="image/svg+xml" href="icon.svg">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="game" aria-label="Shoggothcraft 3D world"></canvas>
+<div id="front">
+ <header><a href="https://github.com/255BITS/shoggothcraft" target="_blank" rel="noopener" class="brand"><i data-icon="alien"></i>255BITS</a>
+ <nav><button id="sound" class="icon" title="Toggle sound" aria-label="Toggle sound" data-icon="sound"></button>
+ <button id="screen" class="icon" title="Fullscreen" aria-label="Fullscreen" data-icon="full"></button></nav></header>
+ <main id="intro">
+  <h1 aria-label="Shoggothcraft" id="title"></h1>
+  <div class="actions">
+    <button class="gold" id="play" disabled><i data-icon="play"></i><span>Loading…</span></button>
+    <button id="guide"><i data-icon="book"></i>How to play</button>
+    <button id="options"><i data-icon="gear"></i>Settings</button>
+  </div>
+ </main>
+ <footer><div id="devices"><i data-icon="pad"></i><span id="edition">ODIN · WEB EDITION</span></div><button id="credits" class="flat">Credits</button></footer>
+</div>
+<div id="hud" hidden>
+ <div id="pipNote" class="hint"></div>
+ <div id="reticle"><div id="cross"></div><div id="arc"></div></div>
+ <div id="aimName"></div>
+ <div id="mini" class="hint"></div>
+ <div id="prompt"></div>
+ <div id="bar"></div>
+ <div id="touch">
+  <div id="stick"><div></div></div>
+  <button id="pauseKey" data-icon="pause" aria-label="Pause"></button>
+  <button id="touchUp" data-icon="jump" aria-label="Jump" data-bit="4"></button>
+  <button id="touchUse" data-bit="2">Use</button>
+  <button id="touchMine" data-bit="1">Mine</button>
+  <button id="touchPrev" data-bit="32" aria-label="Previous">‹</button>
+  <button id="touchNext" data-bit="64" aria-label="Next">›</button>
+  <button id="touchBag" data-icon="bag" aria-label="Inventory"></button>
+ </div>
+</div>
+<section id="overlay" hidden>
+ <div class="window" role="dialog" aria-modal="true" aria-labelledby="sectionTitle">
+  <button id="close" data-icon="close" class="icon" aria-label="Close"></button>
+  <h2 id="sectionTitle"></h2><div id="panel"></div>
+ </div>
+</section>
+<div id="problem" role="alert" hidden></div>
+<noscript>Shoggothcraft needs JavaScript and WebGL 2.</noscript>
+<script src="blocks.js"></script><script src="graphics.js"></script><script src="menus.js"></script><script src="sound.js"></script><script src="hud.js"></script><script src="game.js"></script>
+</body>
+</html>
